@@ -42,10 +42,31 @@
       </div>
 
       <div class="resumo-admin">
-        <div class="stat"><strong id="st-atletas">0</strong><span>Atletas</span></div>
+        <div class="stat"><strong id="st-atletas">0</strong><span>Trios</span></div>
         <div class="stat"><strong id="st-provas">0/0</strong><span>Provas lançadas</span></div>
         <div class="stat"><strong id="st-lider">—</strong><span>Líder</span></div>
       </div>
+
+      <!-- Inscrições -->
+      <section class="card insc-card">
+        <h2>Inscritos <span class="contador" id="insc-contador">0</span></h2>
+        <div class="toolbar-btns">
+          <button class="btn btn-ghost" id="btn-abrir" type="button">Inscrições abertas</button>
+          <button class="btn btn-ghost" id="btn-copiar" type="button">Copiar link</button>
+        </div>
+        <p class="muted small">Marque as pessoas que vão ficar juntas e toque em <strong>Formar trio</strong>. Quem entra num trio sai desta lista.</p>
+        <p class="muted small" id="insc-vazio">Nenhum inscrito esperando trio.</p>
+        <div id="lista-insc"></div>
+        <button class="btn" id="btn-formar" type="button" disabled hidden>Formar trio</button>
+      </section>
+
+      <!-- Camisetas -->
+      <section class="card cam-card">
+        <h2>Camisetas <span class="contador" id="cam-total">0</span></h2>
+        <div class="tab-wrap"><div id="resumo-camisetas"></div></div>
+        <p class="muted small" id="cam-sem" hidden></p>
+        <button class="btn btn-ghost" id="btn-csv-cam" type="button">Baixar lista de camisetas (CSV)</button>
+      </section>
 
       <!-- Provas -->
       <section class="card provas-card">
@@ -59,17 +80,18 @@
       </section>
 
       <form id="form-novo" class="novo-atleta">
-        <input id="novo-nome" placeholder="Nome do atleta" maxlength="80" required />
-        <input id="novo-box" placeholder="Box (opcional)" maxlength="60" />
-        <button class="btn" type="submit">Adicionar atleta</button>
+        <input id="novo-nome" placeholder="Nome do trio" maxlength="80" required />
+        <input id="novo-integrantes" placeholder="Integrantes (opcional, separe por vírgula)" maxlength="200" />
+        <button class="btn" type="submit">Adicionar trio</button>
       </form>
 
-      <input type="search" id="busca-admin" placeholder="Buscar atleta ou box" autocomplete="off" />
+      <input type="search" id="busca-admin" placeholder="Buscar trio ou integrante" autocomplete="off" />
 
       <p id="msg-admin" class="muted small" aria-live="polite"></p>
-      <p id="vazio" class="muted small" hidden>Nenhum atleta ainda. Adicione o primeiro acima.</p>
+      <p id="vazio" class="muted small" hidden>Nenhum trio ainda. Forme o primeiro pelos inscritos ou adicione acima.</p>
       <div id="lista-admin" class="admin-grid"></div>
     </section>
+    <p class="rodape">Versão 11 · camisetas, trios, inscrições e provas por tempo, repetições ou calorias</p>
   </main>
 
   <script type="module" src="admin.js"></script>

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inscrição · Campeonato</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/png" href="logo.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="container">
+    <header class="hero">
+      <img class="logo" src="logo.png" alt="Logo" width="240" />
+      <p class="eyebrow">Inscrição</p>
+      <h1 id="nome-evento">CAMPEONATO</h1>
+      <p class="data" id="data-evento" hidden></p>
+      <p class="sub" id="local" hidden></p>
+    </header>
+
+    <section class="card" id="card-form">
+      <h2>Faça sua inscrição</h2>
+      <form id="form-inscricao" novalidate>
+        <label>Nome completo
+          <input type="text" id="nome" maxlength="80" autocomplete="name" placeholder="Seu nome e sobrenome" required />
+        </label>
+        <fieldset class="opcoes">
+          <legend>Modelo da camiseta</legend>
+          <div class="op-grid">
+            <label class="op"><input type="radio" name="modelo" value="camiseta" /><span>Camiseta</span></label>
+            <label class="op"><input type="radio" name="modelo" value="babylook" /><span>Baby look</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset class="opcoes">
+          <legend>Tamanho</legend>
+          <div class="op-grid">
+            <label class="op"><input type="radio" name="tamanho" value="P" /><span>P</span></label>
+            <label class="op"><input type="radio" name="tamanho" value="M" /><span>M</span></label>
+            <label class="op"><input type="radio" name="tamanho" value="G" /><span>G</span></label>
+            <label class="op"><input type="radio" name="tamanho" value="GG" /><span>GG</span></label>
+          </div>
+        </fieldset>
+
+        <input type="text" id="site" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
+        <p id="erro" class="erro" role="alert"></p>
+        <button class="btn" id="btn" type="submit" disabled>Inscrever-me</button>
+      </form>
+    </section>
+
+    <section class="card confirmacao" id="ok" hidden>
+      <div class="check" aria-hidden="true">✓</div>
+      <h2>Inscrição enviada</h2>
+      <p id="ok-texto"></p>
+      <button class="btn btn-ghost" id="btn-outra" type="button">Inscrever outra pessoa</button>
+    </section>
+
+    <section class="card confirmacao" id="fechado" hidden>
+      <h2>Inscrições encerradas</h2>
+      <p class="muted">No momento não estamos recebendo novas inscrições.</p>
+    </section>
+
+    <p class="rodape"><a href="index.html">Ver o ranking</a></p>
+  </main>
+
+  <script type="module" src="inscricao.js"></script>
+</body>
+</html>

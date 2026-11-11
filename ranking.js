@@ -2,9 +2,9 @@ import { EVENTO } from "./config.js";
 
 // ---------- Tipos de prova ----------
 export const TIPOS = {
-  tempo:    { nome: "Tempo",       dica: "menor tempo vence",   placeholder: "mm:ss" },
-  reps:     { nome: "Repetições",  dica: "mais repetições vence", placeholder: "reps" },
-  calorias: { nome: "Calorias",    dica: "ergômetro: mais calorias vence", placeholder: "calorias" }
+  tempo:    { nome: "Tempo",       dica: "menor tempo vence", placeholder: "mm:ss" },
+  reps:     { nome: "Repetições",  dica: "maior número de repetições vence", placeholder: "reps" },
+  calorias: { nome: "Calorias",    dica: "ergômetro: maior quantidade de calorias vence", placeholder: "calorias" }
 };
 
 export function provasPadrao() {

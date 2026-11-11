@@ -1,5 +1,6 @@
 import {
-  collection, doc, onSnapshot, addDoc, setDoc, updateDoc, deleteDoc, deleteField, serverTimestamp
+  collection, doc, onSnapshot, addDoc, setDoc, updateDoc, deleteDoc, deleteField, serverTimestamp,
+  query, orderBy, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   signInWithEmailAndPassword, onAuthStateChanged, signOut
@@ -20,6 +21,67 @@ const el = (tag, cls, texto) => {
 const num = (x) => Number.isFinite(x);
 const norm = (t) =>
   String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const MODELOS = { camiseta: "Camiseta", babylook: "Baby look" };
+const TAMANHOS = ["P", "M", "G", "GG"];
+const camisa = (x) =>
+  MODELOS[x.modelo] && TAMANHOS.includes(x.tamanho) ? `${MODELOS[x.modelo]} ${x.tamanho}` : "";
+
+// Todas as pessoas: quem espera trio + integrantes dos trios
+function todosParticipantes() {
+  const lista = inscricoes.map((i) => ({ nome: i.nome, trio: "", modelo: i.modelo, tamanho: i.tamanho }));
+  atletas.forEach((a) => {
+    const det = Array.isArray(a.integrantesDetalhe) ? a.integrantesDetalhe : [];
+    (Array.isArray(a.integrantes) ? a.integrantes : []).forEach((n) => {
+      const d = det.find((x) => x.nome === n) || {};
+      lista.push({ nome: n, trio: a.nome, modelo: d.modelo, tamanho: d.tamanho });
+    });
+  });
+  return lista;
+}
+
+function renderCamisetas() {
+  const lista = todosParticipantes();
+  const cont = {};
+  let sem = 0;
+  lista.forEach((p) => {
+    if (MODELOS[p.modelo] && TAMANHOS.includes(p.tamanho)) {
+      const k = p.modelo + "|" + p.tamanho;
+      cont[k] = (cont[k] || 0) + 1;
+    } else sem++;
+  });
+
+  const tab = document.createElement("table");
+  tab.className = "tab-cam";
+  const cab = tab.insertRow();
+  ["", ...TAMANHOS, "Total"].forEach((t) => { const c = document.createElement("th"); c.textContent = t; cab.appendChild(c); });
+
+  const totais = TAMANHOS.map(() => 0);
+  Object.entries(MODELOS).forEach(([m, nome]) => {
+    const tr = tab.insertRow();
+    const th = document.createElement("th"); th.textContent = nome; th.className = "lin"; tr.appendChild(th);
+    let soma = 0;
+    TAMANHOS.forEach((t, i) => {
+      const n = cont[m + "|" + t] || 0;
+      soma += n; totais[i] += n;
+      const td = tr.insertCell(); td.textContent = n; if (!n) td.className = "zero";
+    });
+    const tt = tr.insertCell(); tt.textContent = soma; tt.className = "tot";
+  });
+  const tr = tab.insertRow();
+  const th = document.createElement("th"); th.textContent = "Total"; th.className = "lin"; tr.appendChild(th);
+  totais.forEach((n) => { const td = tr.insertCell(); td.textContent = n; td.className = "tot"; });
+  const geral = tr.insertCell(); geral.textContent = totais.reduce((a, b) => a + b, 0); geral.className = "tot";
+
+  const box = $("resumo-camisetas");
+  box.innerHTML = "";
+  box.appendChild(tab);
+  $("cam-total").textContent = lista.length;
+  $("cam-sem").hidden = sem === 0;
+  $("cam-sem").textContent = `${sem} ${sem === 1 ? "pessoa sem" : "pessoas sem"} camiseta informada (inscrição antiga ou trio adicionado à mão).`;
+}
+
+const subtitulo = (a) =>
+  Array.isArray(a.integrantes) && a.integrantes.length ? a.integrantes.join(" · ") : "";
 const iniciais = (nome) => {
   const p = String(nome || "").trim().split(/\s+/).filter(Boolean);
   if (!p.length) return "?";
@@ -27,6 +89,9 @@ const iniciais = (nome) => {
 };
 
 let atletas = [];
+let inscricoes = [];
+let abertas = true;
+let selInsc = new Set();
 let provas = normalizarProvas(null);
 let unsubs = [];
 let filtroAdmin = "";
@@ -54,18 +119,23 @@ onAuthStateChanged(auth, (user) => {
   if (!user) return;
 
   $("usuario").textContent = `Conectada como ${user.email}`;
+  renderProvas(); // já mostra as provas padrão enquanto carrega
 
   unsubs.push(
     onSnapshot(
       doc(db, "config", "evento"),
       (snap) => {
         provas = normalizarProvas(snap.exists() ? snap.data().provas : null);
+        abertas = snap.exists() ? snap.data().inscricoesAbertas !== false : true;
         renderProvas();
+        renderInsc();
         render();
       },
       () => {
         $("msg-admin").textContent =
           "Sem permissão para ler as provas. Publique as regras novas do Firestore.";
+        renderProvas();
+        render();
       }
     )
   );
@@ -80,10 +150,141 @@ onAuthStateChanged(auth, (user) => {
       },
       () => {
         $("msg-admin").textContent =
-          "Sem permissão para ver os atletas. Confira se o seu e-mail está nas regras do Firestore.";
+          "Sem permissão para ver os trios. Confira se o seu e-mail está nas regras do Firestore.";
       }
     )
   );
+
+  unsubs.push(
+    onSnapshot(
+      query(collection(db, "inscricoes"), orderBy("criadoEm", "asc")),
+      (snap) => {
+        inscricoes = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        renderInsc();
+      },
+      () => { /* sem permissão: publique as regras novas */ }
+    )
+  );
+});
+
+// =====================================================
+//  Inscrições
+// =====================================================
+function renderInsc() {
+  const ids = new Set(inscricoes.map((i) => i.id));
+  selInsc = new Set([...selInsc].filter((id) => ids.has(id)));
+
+  $("insc-contador").textContent = inscricoes.length;
+  $("insc-vazio").hidden = inscricoes.length > 0;
+  $("btn-formar").hidden = inscricoes.length === 0;
+
+  const b = $("btn-abrir");
+  b.textContent = abertas ? "Inscrições abertas · tocar para fechar" : "Inscrições fechadas · tocar para abrir";
+  b.classList.toggle("on", abertas);
+
+  const box = $("lista-insc");
+  box.innerHTML = "";
+  inscricoes.forEach((i) => {
+    const linha = el("div", "insc-linha");
+
+    const sel = el("label", "insc-sel");
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = selInsc.has(i.id);
+    cb.setAttribute("aria-label", `Marcar ${i.nome}`);
+    cb.addEventListener("change", () => {
+      if (cb.checked) selInsc.add(i.id); else selInsc.delete(i.id);
+      atualizarFormar();
+    });
+    const info = el("div", "insc-info");
+    info.appendChild(el("div", "insc-nome", i.nome));
+    const quando = i.criadoEm?.toDate
+      ? i.criadoEm.toDate().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })
+      : "";
+    const cam = camisa(i);
+    if (cam) info.appendChild(el("div", "insc-camisa", cam));
+    if (quando) info.appendChild(el("div", "muted small", quando));
+    sel.append(cb, info);
+
+    const no = el("button", "btn-excluir", "Excluir");
+    no.type = "button";
+    no.addEventListener("click", () => recusar(i));
+
+    linha.append(sel, no);
+    box.appendChild(linha);
+  });
+  atualizarFormar();
+  renderCamisetas();
+}
+
+function atualizarFormar() {
+  const n = selInsc.size;
+  const b = $("btn-formar");
+  b.disabled = n === 0;
+  b.textContent =
+    n === 0 ? "Marque as pessoas para formar um trio" : `Formar trio com ${n} ${n === 1 ? "pessoa" : "pessoas"}`;
+}
+
+// Formar trio = cria o trio no ranking com os nomes marcados e tira eles da lista de inscritos
+async function formarTrio() {
+  const escolhidos = inscricoes.filter((i) => selInsc.has(i.id));
+  if (!escolhidos.length) return;
+  if (
+    escolhidos.length !== 3 &&
+    !confirm(`Você marcou ${escolhidos.length} pessoas, e um trio normalmente tem 3. Continuar mesmo assim?`)
+  ) return;
+
+  const nome = (prompt("Nome do trio:", `Trio ${atletas.length + 1}`) || "").trim().replace(/\s+/g, " ");
+  if (!nome) return;
+
+  try {
+    const lote = writeBatch(db);
+    lote.set(doc(collection(db, "atletas")), {
+      nome,
+      integrantes: escolhidos.map((i) => i.nome),
+      integrantesDetalhe: escolhidos.map((i) => ({ nome: i.nome, modelo: i.modelo || "", tamanho: i.tamanho || "" })),
+      resultados: {},
+      pontos: {},
+      criadoEm: serverTimestamp()
+    });
+    escolhidos.forEach((i) => lote.delete(doc(db, "inscricoes", i.id)));
+    await lote.commit();
+    selInsc.clear();
+  } catch (e) {
+    console.error(e);
+    alert("Não foi possível formar o trio: " + (e.code || e.message));
+  }
+}
+$("btn-formar").addEventListener("click", formarTrio);
+
+async function recusar(i) {
+  if (!confirm(`Excluir a inscrição de ${i.nome}?`)) return;
+  try {
+    await deleteDoc(doc(db, "inscricoes", i.id));
+  } catch (e) {
+    console.error(e);
+    alert("Erro: " + (e.code || e.message));
+  }
+}
+
+$("btn-abrir").addEventListener("click", async () => {
+  try {
+    await setDoc(doc(db, "config", "evento"), { inscricoesAbertas: !abertas }, { merge: true });
+  } catch (e) {
+    console.error(e);
+    alert("Não foi possível alterar: " + (e.code || e.message));
+  }
+});
+
+$("btn-copiar").addEventListener("click", async () => {
+  const link = new URL("inscricao.html", location.href).href;
+  try {
+    await navigator.clipboard.writeText(link);
+    $("btn-copiar").textContent = "Link copiado!";
+    setTimeout(() => ($("btn-copiar").textContent = "Copiar link"), 2000);
+  } catch {
+    prompt("Copie o link de inscrição:", link);
+  }
 });
 
 // =====================================================
@@ -202,7 +403,7 @@ function render() {
 
   ordenados.forEach((a) => {
     const c = cards.get(a.id);
-    const ok = !filtroAdmin || norm(a.nome).includes(filtroAdmin) || norm(a.box).includes(filtroAdmin);
+    const ok = !filtroAdmin || norm(a.nome).includes(filtroAdmin) || norm(subtitulo(a)).includes(filtroAdmin);
     c.root.hidden = !ok;
   });
 
@@ -211,7 +412,8 @@ function render() {
   $("st-atletas").textContent = atletas.length;
   $("st-provas").textContent = `${provasLancadas(atletas, provas).length}/${provas.length}`;
   $("st-lider").textContent =
-    ranking.length && ranking[0].temResultado ? String(ranking[0].nome).split(" ")[0] : "—";
+    ranking.length && ranking[0].temResultado ? String(ranking[0].nome) : "—";
+  renderCamisetas();
 }
 
 $("busca-admin").addEventListener("input", (e) => {
@@ -273,7 +475,7 @@ function criarCard(id) {
   const editar = el("button", "btn btn-ghost", "Editar");
   editar.type = "button";
   editar.addEventListener("click", () => editarAtleta(id));
-  const excluir = el("button", "btn-excluir", "Excluir atleta");
+  const excluir = el("button", "btn-excluir", "Excluir trio");
   excluir.type = "button";
   excluir.addEventListener("click", () => excluirAtleta(id));
   acoes.append(editar, excluir);
@@ -286,7 +488,7 @@ function atualizarCard(c, a) {
   if (!a) return;
   c.nome.textContent = a.nome;
   c.avatar.textContent = iniciais(a.nome);
-  c.box.textContent = a.box || "Sem box";
+  c.box.textContent = subtitulo(a) || "Sem integrantes";
   c.total.textContent = `${fmt(a.total)} pts`;
 
   provas.forEach((p) => {
@@ -340,21 +542,25 @@ async function salvarCampo(id, campo, prova, input) {
 }
 
 // ---------- Adicionar / editar / excluir atleta ----------
+const lerIntegrantes = (txt) =>
+  String(txt || "").split(",").map((t) => t.trim().replace(/\s+/g, " ")).filter(Boolean).slice(0, 6);
+
 $("form-novo").addEventListener("submit", async (e) => {
   e.preventDefault();
   const nome = $("novo-nome").value.trim().replace(/\s+/g, " ");
-  const box = $("novo-box").value.trim().replace(/\s+/g, " ");
+  const integrantes = lerIntegrantes($("novo-integrantes").value);
   if (!nome) return;
   try {
     await addDoc(collection(db, "atletas"), {
       nome,
-      box,
+      integrantes,
+      integrantesDetalhe: integrantes.map((n) => ({ nome: n })),
       resultados: {},
       pontos: {},
       criadoEm: serverTimestamp()
     });
     $("novo-nome").value = "";
-    $("novo-box").value = "";
+    $("novo-integrantes").value = "";
     $("novo-nome").focus();
   } catch (err) {
     console.error(err);
@@ -365,11 +571,15 @@ $("form-novo").addEventListener("submit", async (e) => {
 async function editarAtleta(id) {
   const a = atletas.find((x) => x.id === id);
   if (!a) return;
-  const nome = (prompt("Nome do atleta:", a.nome) || "").trim();
+  const nome = (prompt("Nome do trio:", a.nome) || "").trim();
   if (!nome) return;
-  const box = (prompt("Box (deixe vazio para nenhum):", a.box || "") ?? a.box ?? "").trim();
+  const atual = (Array.isArray(a.integrantes) ? a.integrantes : []).join(", ");
+  const txt = prompt("Integrantes (separe por vírgula):", atual);
+  const integrantes = txt === null ? (a.integrantes || []) : lerIntegrantes(txt);
   try {
-    await updateDoc(doc(db, "atletas", id), { nome, box });
+    const antigo = Array.isArray(a.integrantesDetalhe) ? a.integrantesDetalhe : [];
+    const integrantesDetalhe = integrantes.map((n) => antigo.find((d) => d.nome === n) || { nome: n });
+    await updateDoc(doc(db, "atletas", id), { nome, integrantes, integrantesDetalhe });
   } catch (err) {
     console.error(err);
     alert("Erro: " + (err.code || err.message));
@@ -379,7 +589,7 @@ async function editarAtleta(id) {
 async function excluirAtleta(id) {
   const a = atletas.find((x) => x.id === id);
   if (!a) return;
-  if (!confirm(`Excluir o atleta ${a.nome}? Os resultados dele também serão apagados.`)) return;
+  if (!confirm(`Excluir o trio ${a.nome}? Os resultados dele também serão apagados.`)) return;
   try {
     await deleteDoc(doc(db, "atletas", id));
   } catch (err) {
@@ -395,13 +605,13 @@ $("btn-csv").addEventListener("click", () => {
     if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; // evita fórmulas no Excel
     return `"${t.replace(/"/g, '""')}"`;
   };
-  const cab = ["Posição", "Atleta", "Box"];
+  const cab = ["Posição", "Trio", "Integrantes"];
   provas.forEach((p) => cab.push(`${p.label} (resultado)`, `${p.label} (pontos)`));
   cab.push("Total de pontos");
 
   const linhas = [cab];
   classificar(atletas, provas).forEach((a) => {
-    const l = [a.temResultado ? a.rank : "", a.nome, a.box || ""];
+    const l = [a.temResultado ? a.rank : "", a.nome, (a.integrantes || []).join(" / ")];
     provas.forEach((p) => {
       const res = (a.resultados || {})[p.id];
       const pts = (a.pontos || {})[p.id];
@@ -415,6 +625,25 @@ $("btn-csv").addEventListener("click", () => {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   link.download = "ranking-campeonato.csv";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+});
+
+// ---------- Lista de camisetas (CSV) ----------
+$("btn-csv-cam").addEventListener("click", () => {
+  const esc = (t) => {
+    let v = String(t ?? "");
+    if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;
+    return `"${v.replace(/"/g, '""')}"`;
+  };
+  const linhas = [["Nome", "Trio", "Modelo", "Tamanho"]];
+  todosParticipantes().forEach((p) =>
+    linhas.push([p.nome, p.trio || "(sem trio)", MODELOS[p.modelo] || "", TAMANHOS.includes(p.tamanho) ? p.tamanho : ""])
+  );
+  const csv = "\ufeff" + linhas.map((l) => l.map(esc).join(";")).join("\n");
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  link.download = "camisetas-campeonato.csv";
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 });

@@ -23,6 +23,8 @@ const medalha = (rank) => ["ouro", "prata", "bronze"][Math.min(rank, 3) - 1];
 const norm = (s) =>
   String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const num = (x) => Number.isFinite(x);
+const subtitulo = (a) =>
+  Array.isArray(a.integrantes) && a.integrantes.length ? a.integrantes.join(" · ") : "";
 
 // ---------- Cabeçalho ----------
 $("modalidade").textContent = EVENTO.modalidade || "";
@@ -41,6 +43,7 @@ onSnapshot(
   doc(db, "config", "evento"),
   (snap) => {
     provas = normalizarProvas(snap.exists() ? snap.data().provas : null);
+    $("link-inscricao").hidden = snap.exists() && snap.data().inscricoesAbertas === false;
     render();
   },
   () => { /* sem config: usa as provas padrão */ }
@@ -67,7 +70,7 @@ function render() {
   const todos = classificar(atletas, provas);
   const lancadas = provasLancadas(atletas, provas);
   $("status").textContent = lancadas.length
-    ? `Ao vivo · após ${lancadas[lancadas.length - 1].label} · ${todos.length} atletas`
+    ? `Ao vivo · após ${lancadas[lancadas.length - 1].label} · ${todos.length} trios`
     : "Aguardando resultados";
   $("regra").textContent =
     `Pontos somados em ${provas.length} ${provas.length === 1 ? "prova" : "provas"}`;
@@ -81,7 +84,7 @@ function render() {
   $("titulo-lista").textContent = "Classificação geral";
 
   if (todos.length === 0) {
-    lista.appendChild(el("p", "muted small vazio", "Nenhum atleta cadastrado ainda."));
+    lista.appendChild(el("p", "muted small vazio", "Nenhum trio cadastrado ainda."));
     return;
   }
 
@@ -90,17 +93,17 @@ function render() {
   let linhas = todos;
 
   if (filtro) {
-    linhas = todos.filter((a) => norm(a.nome).includes(filtro) || norm(a.box).includes(filtro));
+    linhas = todos.filter((a) => norm(a.nome).includes(filtro) || norm(subtitulo(a)).includes(filtro));
   } else if (comResultado.length >= 3) {
     montarPodio(podio, todos.slice(0, 3));
     $("bloco-podio").hidden = false;
-    $("titulo-lista").textContent = "Demais atletas";
+    $("titulo-lista").textContent = "Demais trios";
     linhas = todos.slice(3);
     if (linhas.length === 0) $("card-lista").hidden = true;
   }
 
   if (linhas.length === 0) {
-    lista.appendChild(el("p", "muted small vazio", "Nenhum atleta encontrado."));
+    lista.appendChild(el("p", "muted small vazio", "Nenhum trio encontrado."));
     return;
   }
   linhas.forEach((a, i) => lista.appendChild(montarLinha(a, lider, i)));
@@ -143,7 +146,7 @@ function montarPodio(container, top3) {
     const topo = el("div", "top");
     const nomes = el("div", "nmw");
     nomes.appendChild(el("div", "nm", a.nome));
-    if (a.box) nomes.appendChild(el("div", "bx", a.box));
+    if (subtitulo(a)) nomes.appendChild(el("div", "bx", subtitulo(a)));
     const tot = el("div", "tot");
     tot.append(el("b", "", fmt(a.total)), el("span", "", "pts"));
     topo.append(el("span", "badge", a.rank), el("span", "avb", iniciais(a.nome)), nomes, tot);
@@ -162,7 +165,7 @@ function montarLinha(a, lider, i) {
 
   const info = el("div", "info");
   info.appendChild(el("div", "nome", a.nome));
-  if (a.box) info.appendChild(el("div", "box", a.box));
+  if (subtitulo(a)) info.appendChild(el("div", "box", subtitulo(a)));
 
   const prog = el("div", "prog");
   const fill = document.createElement("span");

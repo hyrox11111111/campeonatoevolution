@@ -588,6 +588,81 @@ select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px
 
 @media print { .provas-card { display: none !important; } }
 
+/* Inscrições */
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.insc-chamada { text-align: center; margin: 14px 0 0; }
+.link-insc { display: inline-block; text-decoration: none; border-color: rgba(255, 230, 0, .5); color: var(--accent); }
+.rodape a { color: var(--accent); text-decoration: none; }
+
+.insc-card { margin-top: 16px; }
+.insc-card h2 { justify-content: space-between; margin-bottom: 10px; }
+.insc-card .toolbar-btns { margin-bottom: 8px; }
+#btn-abrir.on { border-color: rgba(61, 220, 132, .5); color: var(--ok); }
+#btn-abrir:not(.on) { border-color: rgba(255, 90, 90, .5); color: var(--erro); }
+.insc-linha {
+  display: flex; align-items: center; gap: 8px;
+  padding: 11px 0; border-top: 1px solid var(--line);
+}
+.insc-info { flex: 1; min-width: 0; }
+.insc-nome { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.btn-aprovar {
+  flex-shrink: 0;
+  background: var(--accent); color: var(--accent-ink);
+  border: 0; border-radius: 8px;
+  padding: 7px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.insc-linha .btn-excluir { flex-shrink: 0; padding: 7px 10px; font-size: 13px; }
+@media print { .insc-card, .insc-chamada { display: none !important; } }
+
+/* Trios */
+.insc-sel { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; margin: 0; cursor: pointer; color: var(--text); font-size: inherit; letter-spacing: 0; }
+input[type="checkbox"] {
+  display: inline-block; flex-shrink: 0;
+  width: 24px; height: 24px; margin: 0; padding: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.insc-card .btn { margin-top: 12px; }
+.insc-card .btn:disabled { font-size: 18px; }
+.big .bx, .linha .box { line-height: 1.35; overflow-wrap: anywhere; }
+
+/* Camiseta */
+.opcoes { border: 0; padding: 0; margin: 0 0 16px; min-width: 0; }
+.opcoes legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 600; letter-spacing: .3px; color: #d6d6da; }
+.op-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.op { position: relative; flex: 1 1 70px; margin: 0; font-size: inherit; letter-spacing: 0; color: inherit; }
+.op input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; padding: 0; pointer-events: none; }
+.op span {
+  display: block; text-align: center;
+  padding: 13px 8px;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: #0d0d0f; color: #d6d6da;
+  font-size: 15px; font-weight: 600;
+  cursor: pointer;
+  transition: border-color .15s, background .15s, box-shadow .15s, color .15s;
+}
+.op:hover span { border-color: #5a5a62; }
+.op input:checked + span {
+  border-color: var(--accent); background: #25240c; color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(255, 230, 0, .14);
+}
+.op input:focus-visible + span { box-shadow: 0 0 0 3px rgba(255, 230, 0, .4); }
+
+.insc-camisa { font-size: 12px; font-weight: 600; color: var(--accent); }
+
+.cam-card { margin-top: 16px; }
+.cam-card h2 { justify-content: space-between; margin-bottom: 10px; }
+.cam-card .btn { margin-top: 12px; }
+.tab-wrap { overflow-x: auto; }
+.tab-cam { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tab-cam th, .tab-cam td { padding: 9px 6px; text-align: center; border-top: 1px solid var(--line); }
+.tab-cam tr:first-child th { border-top: 0; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+.tab-cam th.lin { text-align: left; font-weight: 600; color: var(--text); white-space: nowrap; }
+.tab-cam td { font-family: "Barlow Condensed", sans-serif; font-size: 20px; font-weight: 800; }
+.tab-cam td.zero { color: #55555c; }
+.tab-cam td.tot { color: var(--accent); }
+@media print { .cam-card { display: none !important; } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
