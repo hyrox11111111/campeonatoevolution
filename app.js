@@ -14,17 +14,22 @@ const el = (tag, cls, texto) => {
   if (texto !== undefined) e.textContent = texto;
   return e;
 };
+const num = (x) => Number.isFinite(x);
+const norm = (s) =>
+  String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const medalha = (rank) => ["ouro", "prata", "bronze"][Math.min(rank, 3) - 1];
+const ROTULO = { dupla: "Dupla", trio: "Trio" };
+const tipoDe = (a) =>
+  a.tipo === "dupla" || a.tipo === "trio"
+    ? a.tipo
+    : Array.isArray(a.integrantes) && a.integrantes.length === 2 ? "dupla" : "trio";
+const integrantesDe = (a) => (Array.isArray(a.integrantes) ? a.integrantes : []);
 const iniciais = (nome) => {
   const p = String(nome || "").trim().split(/\s+/).filter(Boolean);
   if (!p.length) return "?";
   return (p[0][0] + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase();
 };
-const medalha = (rank) => ["ouro", "prata", "bronze"][Math.min(rank, 3) - 1];
-const norm = (s) =>
-  String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-const num = (x) => Number.isFinite(x);
-const subtitulo = (a) =>
-  Array.isArray(a.integrantes) && a.integrantes.length ? a.integrantes.join(" · ") : "";
+const tom = (i) => "k" + ((i % 4) + 1); // cor de cada prova nas barras
 
 // ---------- Cabeçalho ----------
 $("modalidade").textContent = EVENTO.modalidade || "";
@@ -37,6 +42,8 @@ if (EVENTO.local) { $("local").textContent = EVENTO.local; $("local").hidden = f
 let atletas = [];
 let provas = normalizarProvas(null);
 let filtro = "";
+let tipoSel = "todos"; // todos | dupla | trio
+const abertos = new Map(); // id -> detalhe aberto
 
 // ---------- Dados em tempo real ----------
 onSnapshot(
@@ -65,121 +72,232 @@ $("busca").addEventListener("input", (e) => {
   render();
 });
 
+$("filtros").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-t]");
+  if (!b) return;
+  tipoSel = b.dataset.t;
+  render();
+});
+
+// ---------- Subiu ou desceu desde a prova anterior ----------
+function movimentos(grupo, lancadas) {
+  const mapa = new Map();
+  if (lancadas.length < 2) return mapa;
+  const ultima = lancadas[lancadas.length - 1];
+  const antes = provas.filter((p) => p.id !== ultima.id);
+  const semUltima = grupo.map((a) => {
+    const pontos = { ...(a.pontos || {}) };
+    const resultados = { ...(a.resultados || {}) };
+    delete pontos[ultima.id];
+    delete resultados[ultima.id];
+    return { ...a, pontos, resultados };
+  });
+  const anterior = new Map(classificar(semUltima, antes).map((a) => [a.id, a]));
+  classificar(grupo, provas).forEach((a) => {
+    const p = anterior.get(a.id);
+    if (a.temResultado && p && p.temResultado) mapa.set(a.id, p.rank - a.rank);
+  });
+  return mapa;
+}
+
 // ---------- Desenho ----------
 function render() {
-  const todos = classificar(atletas, provas);
-  const lancadas = provasLancadas(atletas, provas);
+  const base = atletas.map((a) => ({ ...a, tipo: tipoDe(a) }));
+  const nDuplas = base.filter((a) => a.tipo === "dupla").length;
+  const nTrios = base.length - nDuplas;
+
+  // Filtro Todos / Duplas / Trios (só aparece se existirem os dois tipos)
+  const seg = $("filtros");
+  const mostrarSeg = nDuplas > 0 && nTrios > 0;
+  seg.hidden = !mostrarSeg;
+  if (!mostrarSeg) tipoSel = "todos";
+  seg.innerHTML = "";
+  [["todos", "Todos", base.length], ["dupla", "Duplas", nDuplas], ["trio", "Trios", nTrios]].forEach(
+    ([valor, texto, n]) => {
+      const b = el("button", valor === tipoSel ? "on" : "", texto);
+      b.type = "button";
+      b.dataset.t = valor;
+      b.appendChild(el("span", "", n));
+      seg.appendChild(b);
+    }
+  );
+
+  const grupo = tipoSel === "todos" ? base : base.filter((a) => a.tipo === tipoSel);
+  const todos = classificar(grupo, provas);
+  const lancadas = provasLancadas(grupo, provas);
+  const mov = movimentos(grupo, lancadas);
+  const lider = todos.length ? todos[0].total : 0;
+
+  // Resumo no topo
+  const stats = $("stats");
+  stats.innerHTML = "";
+  [
+    [base.length, base.length === 1 ? "Equipe" : "Equipes"],
+    [`${lancadas.length}/${provas.length}`, "Provas"],
+    [todos.length && todos[0].temResultado ? fmt(lider) : "—", "Pts do líder"]
+  ].forEach(([valor, rotulo]) => {
+    const c = el("div", "ar-st");
+    c.append(el("b", "", valor), el("span", "", rotulo));
+    stats.appendChild(c);
+  });
+
   $("status").textContent = lancadas.length
-    ? `Ao vivo · após ${lancadas[lancadas.length - 1].label} · ${todos.length} trios`
+    ? `Ao vivo · após ${lancadas[lancadas.length - 1].label}`
     : "Aguardando resultados";
-  $("regra").textContent =
-    `Pontos somados em ${provas.length} ${provas.length === 1 ? "prova" : "provas"}`;
+  $("regra").textContent = todos.length ? "Toque em uma equipe para ver o resultado de cada prova" : "";
 
   const podio = $("podio");
   const lista = $("lista");
+  const leg = $("legenda");
   podio.innerHTML = "";
   lista.innerHTML = "";
-  $("bloco-podio").hidden = true;
-  $("card-lista").hidden = false;
-  $("titulo-lista").textContent = "Classificação geral";
+  leg.innerHTML = "";
+  leg.hidden = true;
 
   if (todos.length === 0) {
-    lista.appendChild(el("p", "muted small vazio", "Nenhum trio cadastrado ainda."));
+    lista.appendChild(el("p", "muted small vazio", "Nenhuma equipe inscrita ainda."));
     return;
   }
 
-  const lider = todos[0].total;
   const comResultado = todos.filter((a) => a.temResultado);
   let linhas = todos;
 
   if (filtro) {
-    linhas = todos.filter((a) => norm(a.nome).includes(filtro) || norm(subtitulo(a)).includes(filtro));
+    linhas = todos.filter(
+      (a) => norm(a.nome).includes(filtro) || norm(integrantesDe(a).join(" ")).includes(filtro)
+    );
   } else if (comResultado.length >= 3) {
-    montarPodio(podio, todos.slice(0, 3));
-    $("bloco-podio").hidden = false;
-    $("titulo-lista").textContent = "Demais trios";
-    linhas = todos.slice(3);
-    if (linhas.length === 0) $("card-lista").hidden = true;
+    [todos[1], todos[0], todos[2]].forEach((a, i) => podio.appendChild(colunaPodio(a, i)));
   }
 
   if (linhas.length === 0) {
-    lista.appendChild(el("p", "muted small vazio", "Nenhum trio encontrado."));
+    lista.appendChild(el("p", "muted small vazio", "Nenhuma equipe encontrada."));
     return;
   }
-  linhas.forEach((a, i) => lista.appendChild(montarLinha(a, lider, i)));
+
+  // Legenda das cores das barras
+  provas.forEach((p, i) => {
+    const item = el("span");
+    item.append(el("i", tom(i)), document.createTextNode(p.label));
+    leg.appendChild(item);
+  });
+  leg.hidden = false;
+
+  linhas.forEach((a, i) => lista.appendChild(linhaEquipe(a, lider, mov, i)));
 }
 
-// Um quadradinho por prova: pontos em destaque, resultado e colocação embaixo
-function montarChips(a) {
-  const chips = el("div", "chips");
-  chips.style.setProperty("--n", Math.min(Math.max(provas.length, 1), 4));
+// Pódio em degraus: 2º à esquerda, 1º no meio (mais alto), 3º à direita
+function colunaPodio(a, i) {
+  const medal = medalha(a.rank);
+  const col = el("div", "ar-col " + medal);
+  col.style.setProperty("--i", i);
+
+  if (a.rank === 1) {
+    const coroa = el("span", "crown");
+    coroa.innerHTML =
+      '<svg viewBox="0 0 24 18" width="30" height="22" fill="currentColor" aria-hidden="true"><path d="M2 15 1 4l5.5 5L12 1l5.5 8L23 4l-1 11z"/><rect x="2" y="16" width="20" height="2" rx="1"/></svg>';
+    col.appendChild(coroa);
+  }
+
+  const membros = el("div", "ar-pm");
+  integrantesDe(a).forEach((n) => membros.appendChild(el("span", "", n)));
+
+  const pontos = el("div", "ar-pp", fmt(a.total));
+  col.append(
+    el("span", "ar-av", iniciais(a.nome)),
+    el("div", "ar-pn", a.nome),
+    el("span", "tp", ROTULO[a.tipo]),
+    membros,
+    pontos,
+    el("div", "ar-base", a.rank)
+  );
+  return col;
+}
+
+// Detalhe por prova: resultado, colocação na prova e pontos
+function detalhe(a) {
+  const d = el("div", "det");
   provas.forEach((p) => {
     const pt = (a.pontos || {})[p.id];
     const res = (a.resultados || {})[p.id];
     const col = (a.colocacao || {})[p.id];
-    const cls = "chip" + (col === 1 ? " c1" : col === 2 ? " c2" : col === 3 ? " c3" : "");
-    const chip = el("div", cls);
-    chip.append(
-      el("span", "cl", p.label),
-      el("strong", "cp", num(pt) ? fmt(pt) : "—"),
-      el("small", "cr", num(res) ? fmtResultado(p.tipo, res) : " "),
-      el("small", "cpos", col ? col + "º" : " ")
+    const r = el("div", "dr" + (col === 1 ? " g1" : col === 2 ? " g2" : col === 3 ? " g3" : ""));
+    const meio = [num(res) ? fmtResultado(p.tipo, res) : "", col ? col + "º" : ""]
+      .filter(Boolean)
+      .join(" · ");
+    r.append(
+      el("span", "dl", p.label),
+      el("span", "dm", meio || "—"),
+      el("strong", "dp", num(pt) ? fmt(pt) : "—")
     );
-    chips.appendChild(chip);
+    d.appendChild(r);
   });
-  return chips;
+  return d;
 }
 
-// Pódio: um cartão grande por atleta, com o nome completo
-function montarPodio(container, top3) {
-  top3.forEach((a, i) => {
-    const card = el("div", "big " + medalha(a.rank));
-    card.style.setProperty("--i", i);
-
-    if (i === 0) {
-      const coroa = el("span", "crown");
-      coroa.innerHTML =
-        '<svg viewBox="0 0 24 18" width="32" height="24" fill="currentColor" aria-hidden="true"><path d="M2 15 1 4l5.5 5L12 1l5.5 8L23 4l-1 11z"/><rect x="2" y="16" width="20" height="2" rx="1"/></svg>';
-      card.appendChild(coroa);
-    }
-
-    const topo = el("div", "top");
-    const nomes = el("div", "nmw");
-    nomes.appendChild(el("div", "nm", a.nome));
-    if (subtitulo(a)) nomes.appendChild(el("div", "bx", subtitulo(a)));
-    const tot = el("div", "tot");
-    tot.append(el("b", "", fmt(a.total)), el("span", "", "pts"));
-    topo.append(el("span", "badge", a.rank), el("span", "avb", iniciais(a.nome)), nomes, tot);
-
-    card.append(topo, montarChips(a));
-    container.appendChild(card);
-  });
+// Barra empilhada: cada pedaço é o que uma prova rendeu em pontos
+function barra(a, lider) {
+  const caixa = el("div", "ar-bar");
+  const partes = provas.map((p, i) => ({ i, v: Number((a.pontos || {})[p.id]) })).filter((x) => x.v > 0);
+  const soma = partes.reduce((s, x) => s + x.v, 0);
+  if (soma > 0 && lider > 0) {
+    caixa.style.width = Math.max(4, Math.min(100, (soma / lider) * 100)) + "%";
+    partes.forEach((x) => {
+      const seg = el("i", tom(x.i));
+      seg.style.width = (x.v / soma) * 100 + "%";
+      caixa.appendChild(seg);
+    });
+  }
+  return caixa;
 }
 
-function montarLinha(a, lider, i) {
-  const r = el("div", "linha");
-  r.style.setProperty("--i", Math.min(i, 12));
+function linhaEquipe(a, lider, mov, i) {
+  const medal = a.temResultado && a.rank <= 3 ? medalha(a.rank) : "";
+  const card = el("article", "ar-row" + (medal ? " " + medal : ""));
+  card.style.setProperty("--i", Math.min(i, 12));
 
-  const n = el("div", "n" + (a.temResultado && a.rank <= 3 ? " " + medalha(a.rank) : ""), a.temResultado ? a.rank : "—");
-  const av = el("span", "avatar-l", iniciais(a.nome));
+  const aberto = abertos.get(a.id) === true;
+  card.classList.toggle("aberto", aberto);
 
-  const info = el("div", "info");
-  info.appendChild(el("div", "nome", a.nome));
-  if (subtitulo(a)) info.appendChild(el("div", "box", subtitulo(a)));
+  const head = el("div", "ar-head");
+  head.setAttribute("role", "button");
+  head.tabIndex = 0;
+  head.setAttribute("aria-expanded", String(aberto));
 
-  const prog = el("div", "prog");
-  const fill = document.createElement("span");
-  const pct = lider > 0 ? Math.min(100, Math.max(0, Math.round((a.total / lider) * 100))) : 0;
-  fill.style.width = pct + "%";
-  prog.appendChild(fill);
-  info.appendChild(prog);
-  info.appendChild(montarChips(a));
+  const topo = el("div", "ar-top");
 
-  const pts = el("div", "pts");
-  pts.appendChild(el("div", "t", fmt(a.total)));
-  pts.appendChild(el("div", "u", "pts"));
-  if (a.temResultado && a.total < lider) pts.appendChild(el("div", "gap", "−" + fmt(lider - a.total)));
+  const rk = el("div", "ar-rk", a.temResultado ? a.rank : "—");
+  if (mov.has(a.id)) {
+    const d = mov.get(a.id);
+    rk.appendChild(
+      el("span", "ar-mv " + (d > 0 ? "mv-up" : d < 0 ? "mv-dn" : "mv-ig"),
+        d > 0 ? "▲ " + d : d < 0 ? "▼ " + Math.abs(d) : "–")
+    );
+  }
 
-  r.append(n, av, info, pts);
-  return r;
+  const info = el("div", "ar-info");
+  const nome = el("div", "ar-nome", a.nome);
+  nome.appendChild(el("span", "tp", ROTULO[a.tipo]));
+  info.appendChild(nome);
+  if (integrantesDe(a).length) info.appendChild(el("div", "ar-mem", integrantesDe(a).join(" · ")));
+
+  const tot = el("div", "ar-tot");
+  tot.append(el("b", "", fmt(a.total)), el("span", "", "pts"));
+
+  topo.append(rk, info, tot);
+  head.append(topo, barra(a, lider));
+
+  const alternar = () => {
+    const novo = !card.classList.contains("aberto");
+    card.classList.toggle("aberto", novo);
+    abertos.set(a.id, novo);
+    head.setAttribute("aria-expanded", String(novo));
+  };
+  head.addEventListener("click", alternar);
+  head.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); alternar(); }
+  });
+
+  card.append(head, detalhe(a));
+  return card;
 }

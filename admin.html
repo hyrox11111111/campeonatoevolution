@@ -42,30 +42,22 @@
       </div>
 
       <div class="resumo-admin">
-        <div class="stat"><strong id="st-atletas">0</strong><span>Trios</span></div>
+        <div class="stat"><strong id="st-atletas">0</strong><span>Equipes</span></div>
         <div class="stat"><strong id="st-provas">0/0</strong><span>Provas lançadas</span></div>
         <div class="stat"><strong id="st-lider">—</strong><span>Líder</span></div>
       </div>
 
       <!-- Inscrições -->
       <section class="card insc-card">
-        <h2>Inscritos <span class="contador" id="insc-contador">0</span></h2>
+        <h2>Inscrições online <span class="contador" id="insc-contador">0</span></h2>
         <div class="toolbar-btns">
           <button class="btn btn-ghost" id="btn-abrir" type="button">Inscrições abertas</button>
           <button class="btn btn-ghost" id="btn-copiar" type="button">Copiar link</button>
         </div>
-        <p class="muted small">Marque as pessoas que vão ficar juntas e toque em <strong>Formar trio</strong>. Quem entra num trio sai desta lista.</p>
-        <p class="muted small" id="insc-vazio">Nenhum inscrito esperando trio.</p>
-        <div id="lista-insc"></div>
-        <button class="btn" id="btn-formar" type="button" disabled hidden>Formar trio</button>
-      </section>
-
-      <!-- Camisetas -->
-      <section class="card cam-card">
-        <h2>Camisetas <span class="contador" id="cam-total">0</span></h2>
-        <div class="tab-wrap"><div id="resumo-camisetas"></div></div>
-        <p class="muted small" id="cam-sem" hidden></p>
-        <button class="btn btn-ghost" id="btn-csv-cam" type="button">Baixar lista de camisetas (CSV)</button>
+        <p class="muted small">
+          As duplas e trios que se inscrevem pelo link já entram no ranking sozinhos.
+          Confira a lista abaixo e use <strong>Editar</strong> ou <strong>Excluir</strong> se precisar.
+        </p>
       </section>
 
       <!-- Provas -->
@@ -79,19 +71,24 @@
         <button class="btn btn-ghost" id="btn-add-prova" type="button">+ Adicionar prova</button>
       </section>
 
-      <form id="form-novo" class="novo-atleta">
-        <input id="novo-nome" placeholder="Nome do trio" maxlength="80" required />
-        <input id="novo-integrantes" placeholder="Integrantes (opcional, separe por vírgula)" maxlength="200" />
-        <button class="btn" type="submit">Adicionar trio</button>
+      <form id="form-novo" class="novo-atleta novo-equipe">
+        <select id="novo-tipo" aria-label="Dupla ou trio">
+          <option value="dupla">Dupla</option>
+          <option value="trio" selected>Trio</option>
+        </select>
+        <input id="novo-nome" placeholder="Nome da equipe" maxlength="40" required />
+        <input id="novo-integrantes" placeholder="Integrantes (separe por vírgula)" maxlength="240" />
+        <button class="btn" type="submit">Adicionar equipe</button>
       </form>
 
-      <input type="search" id="busca-admin" placeholder="Buscar trio ou integrante" autocomplete="off" />
+      <input type="search" id="busca-admin" placeholder="Buscar equipe ou integrante" autocomplete="off" />
 
       <p id="msg-admin" class="muted small" aria-live="polite"></p>
-      <p id="vazio" class="muted small" hidden>Nenhum trio ainda. Forme o primeiro pelos inscritos ou adicione acima.</p>
+      <p id="vazio" class="muted small" hidden>Nenhuma equipe ainda. Divulgue o link de inscrição ou adicione uma acima.</p>
       <div id="lista-admin" class="admin-grid"></div>
     </section>
-    <p class="rodape">Versão 11 · camisetas, trios, inscrições e provas por tempo, repetições ou calorias</p>
+
+    <p class="rodape">Versão 12 · duplas e trios, inscrição direta e provas por tempo, repetições ou calorias</p>
   </main>
 
   <script type="module" src="admin.js"></script>

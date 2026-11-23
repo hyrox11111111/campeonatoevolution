@@ -13,7 +13,7 @@
 <body>
   <main class="container">
     <header class="hero">
-      <img class="logo" src="logo.png" alt="Crosstraining Evolution" width="240" />
+      <img class="logo" src="logo.png" alt="Logo" width="240" />
       <p class="eyebrow" id="modalidade"></p>
       <h1 id="nome-evento">CAMPEONATO</h1>
       <p class="data" id="data-evento" hidden></p>
@@ -22,18 +22,16 @@
 
     <p class="insc-chamada"><a class="btn btn-ghost link-insc" id="link-inscricao" href="inscricao.html" hidden>Quero me inscrever</a></p>
 
-    <p class="live"><span class="dot"></span><span id="status">Carregando…</span></p>
+    <div class="ar-stats" id="stats"></div>
+    <p class="ar-live"><span class="dot"></span><span id="status">Carregando…</span></p>
 
-    <section id="bloco-podio" hidden>
-      <h2 class="sec-titulo">Pódio</h2>
-      <div id="podio" class="podio-cards"></div>
-    </section>
+    <div class="seg" id="filtros" hidden></div>
 
-    <section class="card lista-card" id="card-lista">
-      <h2 class="titulo-lista" id="titulo-lista">Classificação geral</h2>
-      <input type="search" id="busca" placeholder="Buscar trio ou integrante" autocomplete="off" />
-      <div id="lista"></div>
-    </section>
+    <input type="search" id="busca" placeholder="Buscar equipe ou integrante" autocomplete="off" />
+
+    <div id="podio" class="ar-pod"></div>
+    <div id="legenda" class="ar-leg" hidden></div>
+    <div id="lista"></div>
 
     <p class="rodape" id="regra"></p>
   </main>

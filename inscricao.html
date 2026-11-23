@@ -21,40 +21,42 @@
     </header>
 
     <section class="card" id="card-form">
-      <h2>Faça sua inscrição</h2>
+      <h2>Monte a sua equipe</h2>
+      <p class="muted small" style="margin:-6px 0 16px">Escolha dupla ou trio, coloque os nomes e pronto: a equipe já entra no ranking.</p>
       <form id="form-inscricao" novalidate>
-        <label>Nome completo
-          <input type="text" id="nome" maxlength="80" autocomplete="name" placeholder="Seu nome e sobrenome" required />
-        </label>
         <fieldset class="opcoes">
-          <legend>Modelo da camiseta</legend>
+          <legend>Como vocês vão competir?</legend>
           <div class="op-grid">
-            <label class="op"><input type="radio" name="modelo" value="camiseta" /><span>Camiseta</span></label>
-            <label class="op"><input type="radio" name="modelo" value="babylook" /><span>Baby look</span></label>
+            <label class="op"><input type="radio" name="tipo" value="dupla" /><span>Dupla</span></label>
+            <label class="op"><input type="radio" name="tipo" value="trio" /><span>Trio</span></label>
           </div>
         </fieldset>
 
-        <fieldset class="opcoes">
-          <legend>Tamanho</legend>
-          <div class="op-grid">
-            <label class="op"><input type="radio" name="tamanho" value="P" /><span>P</span></label>
-            <label class="op"><input type="radio" name="tamanho" value="M" /><span>M</span></label>
-            <label class="op"><input type="radio" name="tamanho" value="G" /><span>G</span></label>
-            <label class="op"><input type="radio" name="tamanho" value="GG" /><span>GG</span></label>
-          </div>
-        </fieldset>
+        <label>Nome da equipe
+          <input type="text" id="equipe" maxlength="40" autocomplete="off" placeholder="Ex.: Trio Fogo" />
+        </label>
+        <label>Integrante 1 (você)
+          <input type="text" id="m1" maxlength="80" autocomplete="name" placeholder="Nome e sobrenome" />
+        </label>
+        <label>Integrante 2
+          <input type="text" id="m2" maxlength="80" autocomplete="off" placeholder="Nome e sobrenome" />
+        </label>
+        <label id="lm3" hidden>Integrante 3
+          <input type="text" id="m3" maxlength="80" autocomplete="off" placeholder="Nome e sobrenome" />
+        </label>
 
         <input type="text" id="site" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
         <p id="erro" class="erro" role="alert"></p>
-        <button class="btn" id="btn" type="submit" disabled>Inscrever-me</button>
+        <button class="btn" id="btn" type="submit" disabled>Inscrever equipe</button>
       </form>
     </section>
 
     <section class="card confirmacao" id="ok" hidden>
       <div class="check" aria-hidden="true">✓</div>
-      <h2>Inscrição enviada</h2>
+      <h2>Inscrição feita</h2>
       <p id="ok-texto"></p>
-      <button class="btn btn-ghost" id="btn-outra" type="button">Inscrever outra pessoa</button>
+      <a class="btn btn-ghost link-insc" href="index.html">Ver o ranking</a>
+      <p style="margin-top:14px"><button class="btn btn-ghost" id="btn-outra" type="button">Inscrever outra equipe</button></p>
     </section>
 
     <section class="card confirmacao" id="fechado" hidden>
