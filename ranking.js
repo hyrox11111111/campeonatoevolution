@@ -18,7 +18,10 @@ export function normalizarProvas(lista) {
     .map((p) => ({
       id: String(p.id),
       label: String(p.label || p.id),
-      tipo: TIPOS[p.tipo] ? p.tipo : "tempo"
+      tipo: TIPOS[p.tipo] ? p.tipo : "tempo",
+      descricao: String(p.descricao || ""),   // movimentos, um por linha
+      limite: String(p.limite || ""),         // ex.: "15 min"
+      visivel: p.visivel === true             // aparece na página Provas?
     }));
 }
 

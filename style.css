@@ -982,6 +982,33 @@ input[type="checkbox"] {
   .ar-col { animation: none; }
 }
 
+/* Página Provas */
+.pv { background: linear-gradient(180deg, #18181b, #131315); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-top: 12px; box-shadow: 0 10px 28px rgba(0, 0, 0, .3); animation: subir .45s ease both; }
+.pv-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pv-nome { font-family: "Barlow Condensed", sans-serif; font-size: 28px; font-weight: 800; line-height: 1; text-transform: uppercase; letter-spacing: .5px; }
+.pv-tag { white-space: nowrap; font-size: 11px; color: var(--accent); border: 1px solid rgba(255, 230, 0, .4); border-radius: 999px; padding: 3px 10px; }
+.pv-regra { margin-top: 4px; font-size: 12px; color: var(--muted); }
+.pv-lista { margin: 12px 0 0; padding: 0; list-style: none; }
+.pv-lista li { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid #1f1f23; font-size: 14px; color: #e4e4e8; }
+.pv-lista li:first-child { border-top: 0; }
+.pv-lista b { flex-shrink: 0; min-width: 36px; font-family: "Barlow Condensed", sans-serif; font-size: 18px; font-weight: 800; color: var(--accent); }
+.pv-limite { display: inline-block; margin-top: 10px; font-size: 12px; color: #b9b9c0; border: 1px solid var(--line); border-radius: 8px; padding: 3px 10px; }
+.pv-lock { border-style: dashed; text-align: center; padding: 22px 16px; }
+.pv-lock .pv-nome { color: var(--muted); }
+.pv-lock p { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.insc-chamada { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+/* Admin: descrição da prova */
+textarea {
+  display: block; width: 100%; padding: 12px 14px; font: inherit; font-size: 15px; line-height: 1.45;
+  color: var(--text); background: #0d0d0f; border: 1px solid var(--line); border-radius: 12px; resize: vertical;
+}
+textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255, 230, 0, .18); }
+.prova-edit textarea { margin-top: 0; }
+.prova-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.prova-extra input[type="text"], .prova-extra input:not([type]) { flex: 1; min-width: 160px; margin-top: 0; }
+.pv-check { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 14px; font-weight: 600; color: var(--text); cursor: pointer; letter-spacing: 0; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

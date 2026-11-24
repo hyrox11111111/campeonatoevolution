@@ -29,6 +29,12 @@ const subtitulo = (a) =>
   Array.isArray(a.integrantes) && a.integrantes.length ? a.integrantes.join(" · ") : "";
 const lerIntegrantes = (txt) =>
   String(txt || "").split(",").map((t) => t.trim().replace(/\s+/g, " ")).filter(Boolean).slice(0, 6);
+// Duplas e trios são categorias separadas: cada uma tem o seu ranking
+function rankingPorCategoria() {
+  const duplas = classificar(atletas.filter((a) => tipoDe(a) === "dupla"), provas);
+  const trios = classificar(atletas.filter((a) => tipoDe(a) !== "dupla"), provas);
+  return { duplas, trios, todos: [...duplas, ...trios] };
+}
 const iniciais = (nome) => {
   const p = String(nome || "").trim().split(/\s+/).filter(Boolean);
   if (!p.length) return "?";
@@ -145,7 +151,7 @@ async function salvarProvas(lista) {
 function renderProvas() {
   const box = $("lista-provas");
   const ativo = document.activeElement;
-  if (ativo && box.contains(ativo) && (ativo.tagName === "INPUT" || ativo.tagName === "SELECT")) return;
+  if (ativo && box.contains(ativo) && ["INPUT", "SELECT", "TEXTAREA"].includes(ativo.tagName)) return;
   box.innerHTML = "";
 
   provas.forEach((p, i) => {
@@ -174,6 +180,36 @@ function renderProvas() {
       salvarProvas(provas.map((x) => (x.id === p.id ? { ...x, tipo: tipo.value } : x)));
     });
 
+    // Descrição que aparece na página Provas
+    const desc = document.createElement("textarea");
+    desc.rows = 4;
+    desc.value = p.descricao || "";
+    desc.maxLength = 600;
+    desc.placeholder = "Movimentos, um por linha. Ex.:\n3x 400 m de corrida\n30 wall balls\n20 burpees";
+    desc.setAttribute("aria-label", "Descrição da prova");
+    desc.addEventListener("change", () => {
+      salvarProvas(provas.map((x) => (x.id === p.id ? { ...x, descricao: desc.value.trim() } : x)));
+    });
+
+    const extra = el("div", "prova-extra");
+    const lim = document.createElement("input");
+    lim.value = p.limite || "";
+    lim.maxLength = 30;
+    lim.placeholder = "Tempo limite (ex.: 15 min)";
+    lim.setAttribute("aria-label", "Tempo limite");
+    lim.addEventListener("change", () => {
+      salvarProvas(provas.map((x) => (x.id === p.id ? { ...x, limite: lim.value.trim() } : x)));
+    });
+    const mostrar = el("label", "pv-check");
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = p.visivel === true;
+    cb.addEventListener("change", () => {
+      salvarProvas(provas.map((x) => (x.id === p.id ? { ...x, visivel: cb.checked } : x)));
+    });
+    mostrar.append(cb, document.createTextNode("Mostrar no site"));
+    extra.append(lim, mostrar);
+
     const acoes = el("div", "prova-acoes");
     const sobe = el("button", "btn btn-ghost", "↑");
     const desce = el("button", "btn btn-ghost", "↓");
@@ -188,7 +224,7 @@ function renderProvas() {
     apaga.addEventListener("click", () => excluirProva(p));
     acoes.append(sobe, desce, apaga);
 
-    linha.append(nome, tipo, acoes);
+    linha.append(nome, tipo, desc, extra, acoes);
     box.appendChild(linha);
   });
 }
@@ -225,8 +261,8 @@ function render() {
     cards.clear();
   }
 
-  const ranking = classificar(atletas, provas);
-  const porId = new Map(ranking.map((a) => [a.id, a]));
+  const cat = rankingPorCategoria();
+  const porId = new Map(cat.todos.map((a) => [a.id, a]));
   const ordenados = [...atletas].sort((a, b) =>
     String(a.nome).localeCompare(String(b.nome), "pt-BR")
   );
@@ -250,10 +286,9 @@ function render() {
   });
 
   $("vazio").hidden = ordenados.length > 0;
-  $("st-atletas").textContent = atletas.length;
+  $("st-duplas").textContent = cat.duplas.length;
+  $("st-trios").textContent = cat.trios.length;
   $("st-provas").textContent = `${provasLancadas(atletas, provas).length}/${provas.length}`;
-  $("st-lider").textContent =
-    ranking.length && ranking[0].temResultado ? String(ranking[0].nome) : "—";
   renderInsc();
 }
 
@@ -454,7 +489,7 @@ $("btn-csv").addEventListener("click", () => {
   cab.push("Total de pontos");
 
   const linhas = [cab];
-  classificar(atletas, provas).forEach((a) => {
+  rankingPorCategoria().todos.forEach((a) => {
     const l = [
       a.temResultado ? a.rank : "",
       a.nome,

@@ -42,7 +42,8 @@ if (EVENTO.local) { $("local").textContent = EVENTO.local; $("local").hidden = f
 let atletas = [];
 let provas = normalizarProvas(null);
 let filtro = "";
-let tipoSel = "todos"; // todos | dupla | trio
+const daHash = () => (location.hash === "#duplas" ? "dupla" : location.hash === "#trios" ? "trio" : "");
+let tipoSel = daHash(); // categoria mostrada: dupla | trio (duplas e trios têm ranking separado)
 const abertos = new Map(); // id -> detalhe aberto
 
 // ---------- Dados em tempo real ----------
@@ -76,7 +77,14 @@ $("filtros").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-t]");
   if (!b) return;
   tipoSel = b.dataset.t;
+  history.replaceState(null, "", tipoSel === "dupla" ? "#duplas" : "#trios");
   render();
+});
+
+// Link direto para uma categoria: .../#duplas ou .../#trios
+window.addEventListener("hashchange", () => {
+  const t = daHash();
+  if (t) { tipoSel = t; render(); }
 });
 
 // ---------- Subiu ou desceu desde a prova anterior ----------
@@ -106,23 +114,24 @@ function render() {
   const nDuplas = base.filter((a) => a.tipo === "dupla").length;
   const nTrios = base.length - nDuplas;
 
-  // Filtro Todos / Duplas / Trios (só aparece se existirem os dois tipos)
+  // Duplas e trios são categorias separadas, cada uma com o seu ranking
   const seg = $("filtros");
-  const mostrarSeg = nDuplas > 0 && nTrios > 0;
-  seg.hidden = !mostrarSeg;
-  if (!mostrarSeg) tipoSel = "todos";
+  const cats = [["dupla", "Duplas", nDuplas], ["trio", "Trios", nTrios]].filter((c) => c[2] > 0);
+  if (!cats.some((c) => c[0] === tipoSel)) {
+    // sem escolha válida: abre a categoria com mais equipes (empate: trios)
+    tipoSel = cats.length === 0 ? "" : cats.length === 1 ? cats[0][0] : nDuplas > nTrios ? "dupla" : "trio";
+  }
+  seg.hidden = cats.length < 2;
   seg.innerHTML = "";
-  [["todos", "Todos", base.length], ["dupla", "Duplas", nDuplas], ["trio", "Trios", nTrios]].forEach(
-    ([valor, texto, n]) => {
-      const b = el("button", valor === tipoSel ? "on" : "", texto);
-      b.type = "button";
-      b.dataset.t = valor;
-      b.appendChild(el("span", "", n));
-      seg.appendChild(b);
-    }
-  );
+  cats.forEach(([valor, texto, n]) => {
+    const b = el("button", valor === tipoSel ? "on" : "", texto);
+    b.type = "button";
+    b.dataset.t = valor;
+    b.appendChild(el("span", "", n));
+    seg.appendChild(b);
+  });
 
-  const grupo = tipoSel === "todos" ? base : base.filter((a) => a.tipo === tipoSel);
+  const grupo = base.filter((a) => a.tipo === tipoSel);
   const todos = classificar(grupo, provas);
   const lancadas = provasLancadas(grupo, provas);
   const mov = movimentos(grupo, lancadas);
@@ -132,7 +141,7 @@ function render() {
   const stats = $("stats");
   stats.innerHTML = "";
   [
-    [base.length, base.length === 1 ? "Equipe" : "Equipes"],
+    [grupo.length, tipoSel === "dupla" ? (grupo.length === 1 ? "Dupla" : "Duplas") : tipoSel === "trio" ? (grupo.length === 1 ? "Trio" : "Trios") : "Equipes"],
     [`${lancadas.length}/${provas.length}`, "Provas"],
     [todos.length && todos[0].temResultado ? fmt(lider) : "—", "Pts do líder"]
   ].forEach(([valor, rotulo]) => {
@@ -141,6 +150,7 @@ function render() {
     stats.appendChild(c);
   });
 
+  $("link-provas").hidden = !provas.some((p) => p.visivel);
   $("status").textContent = lancadas.length
     ? `Ao vivo · após ${lancadas[lancadas.length - 1].label}`
     : "Aguardando resultados";
