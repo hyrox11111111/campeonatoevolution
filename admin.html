@@ -67,8 +67,12 @@
           Escolha como cada prova é medida e escreva o que se faz em cada uma. Marque <strong>Mostrar no site</strong> para ela aparecer na página Provas (as outras ficam como "será revelado no dia").
         </p>
         <p class="muted small">
-          Escolha como cada prova é medida. <strong>Tempo:</strong> menor tempo fica em 1º.
-          <strong>Repetições</strong> e <strong>calorias:</strong> maior valor fica em 1º.
+          Em cada prova escolha como ela é classificada: <strong>Tempo</strong> (menor tempo fica em 1º),
+          <strong>Repetições</strong> (mais repetições fica em 1º) ou <strong>Calorias</strong> (mais calorias fica em 1º).
+        </p>
+        <p class="muted small">
+          Em cada equipe lance o <strong>resultado</strong> e os <strong>pontos</strong> (qualquer valor, inclusive com vírgula, ex.: 8,75).
+          O ranking soma os pontos e coloca 1º, 2º, 3º... sozinho, na hora.
         </p>
         <div id="lista-provas"></div>
         <button class="btn btn-ghost" id="btn-add-prova" type="button">+ Adicionar prova</button>
@@ -91,7 +95,7 @@
       <div id="lista-admin" class="admin-grid"></div>
     </section>
 
-    <p class="rodape">Versão 13 · descrição das provas, duplas e trios e inscrição direta</p>
+    <p class="rodape">Versão 15 · pontos livres digitados pelo organizador e ranking automático</p>
   </main>
 
   <script type="module" src="admin.js"></script>

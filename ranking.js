@@ -2,17 +2,17 @@ import { EVENTO } from "./config.js";
 
 // ---------- Tipos de prova ----------
 export const TIPOS = {
-  tempo:    { nome: "Tempo",       dica: "menor tempo vence", placeholder: "mm:ss" },
-  reps:     { nome: "Repetições",  dica: "maior número de repetições vence", placeholder: "reps" },
-  calorias: { nome: "Calorias",    dica: "ergômetro: maior quantidade de calorias vence", placeholder: "calorias" }
+  tempo:    { nome: "Tempo",       dica: "menor tempo fica em 1º", placeholder: "mm:ss" },
+  reps:     { nome: "Repetições",  dica: "maior número de repetições fica em 1º", placeholder: "reps" },
+  calorias: { nome: "Calorias",    dica: "maior quantidade de calorias fica em 1º", placeholder: "calorias" }
 };
 
 export function provasPadrao() {
-  return EVENTO.provas.map((p) => ({ ...p }));
+  return normalizarProvas(EVENTO.provas);
 }
 
 export function normalizarProvas(lista) {
-  if (!Array.isArray(lista) || lista.length === 0) return provasPadrao();
+  if (!Array.isArray(lista) || lista.length === 0) lista = EVENTO.provas;
   return lista
     .filter((p) => p && p.id)
     .map((p) => ({
@@ -24,6 +24,7 @@ export function normalizarProvas(lista) {
       visivel: p.visivel === true             // aparece na página Provas?
     }));
 }
+
 
 // ---------- Números ----------
 export const arred = (n) => Math.round(n * 100) / 100;
@@ -105,9 +106,16 @@ export function colocacoes(atletas, prova) {
   return mapa;
 }
 
-export function totalDe(atleta, provas) {
-  const p = atleta.pontos || {};
-  return arred(provas.reduce((soma, pr) => soma + (num(p[pr.id]) ? p[pr.id] : 0), 0));
+// Pontos de cada prova: os que o organizador digitou para a equipe (qualquer valor, aceita decimais)
+export function pontosEfetivos(atleta, provas) {
+  const manual = atleta.pontos || {};
+  const pts = {};
+  provas.forEach((pr) => { if (num(manual[pr.id])) pts[pr.id] = manual[pr.id]; });
+  return { pts };
+}
+
+export function totalDe(pts) {
+  return arred(Object.values(pts).reduce((soma, v) => soma + (num(v) ? v : 0), 0));
 }
 
 // Provas que já têm algum ponto ou resultado lançado
@@ -122,14 +130,19 @@ export function classificar(atletas, provas) {
   const mapas = {};
   provas.forEach((p) => { mapas[p.id] = colocacoes(atletas, p); });
 
-  const lista = atletas.map((a) => ({
-    ...a,
-    total: totalDe(a, provas),
-    colocacao: Object.fromEntries(provas.map((p) => [p.id, mapas[p.id].get(a.id)])),
-    temResultado: provas.some(
-      (p) => num((a.pontos || {})[p.id]) || num((a.resultados || {})[p.id])
-    )
-  }));
+  const lista = atletas.map((a) => {
+    const colocacao = Object.fromEntries(provas.map((p) => [p.id, mapas[p.id].get(a.id)]));
+    const { pts } = pontosEfetivos(a, provas);
+    return {
+      ...a,
+      colocacao,    // colocação em cada prova, automática pelo resultado
+      pts,          // pontos digitados em cada prova
+      total: totalDe(pts),
+      temResultado: provas.some(
+        (p) => num((a.pontos || {})[p.id]) || num((a.resultados || {})[p.id])
+      )
+    };
+  });
 
   lista.sort(
     (x, y) =>

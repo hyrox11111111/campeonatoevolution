@@ -585,6 +585,25 @@ select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px
 .pl-campo input { margin-top: 5px; padding: 10px 12px; font-size: 17px; text-align: center; font-weight: 600; }
 .pl-campo input.ok { border-color: rgba(255, 230, 0, .45); background: #16150a; color: var(--accent); }
 .atleta .toolbar-btns { margin-top: 10px; }
+.pl-pts {
+  margin-top: 5px; padding: 10px 12px; min-height: 46px;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px dashed var(--line); border-radius: 12px;
+  font-size: 17px; font-weight: 600; color: var(--muted);
+  text-transform: none; letter-spacing: 0;
+}
+.pl-pts.ok { border-style: solid; border-color: rgba(255, 230, 0, .45); background: #16150a; color: var(--accent); }
+
+/* Tabela de pontos por colocação (admin) */
+.prova-tabela { display: grid; gap: 6px; }
+.pt-label { margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+.pt-prev { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--muted); }
+.pt-prev span { border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; color: var(--text); }
+.pt-prev span.pt-resto { color: var(--muted); border-style: dashed; }
+.pt-prev.erro { color: #ff6b6b; }
+.provas-card .pt-todas { margin-top: 2px; justify-self: start; padding: 6px 12px; font-size: 13px; }
+.pv-pontos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+.pv-pontos span { border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; }
 
 @media print { .provas-card { display: none !important; } }
 
@@ -828,6 +847,7 @@ input[type="checkbox"] {
 .dl { width: 60px; flex-shrink: 0; font-size: 11px; letter-spacing: .5px; text-transform: uppercase; color: var(--muted); }
 .dm { flex: 1; min-width: 0; font-size: 12px; color: #b9b9c0; overflow-wrap: anywhere; }
 .dp { font-family: "Barlow Condensed", sans-serif; font-size: 20px; font-weight: 800; }
+.dr.g1, .dr.g2, .dr.g3 { background: none; }
 .dr.g1 .dp, .dr.g1 .dm { color: var(--accent); }
 .dr.g2 .dp { color: #dfe1e5; }
 .dr.g3 .dp { color: #e0a06a; }
@@ -1021,3 +1041,4 @@ textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3
   .contador { background: none; border-color: #999; }
   .pos-in input { border: 1px solid #999; background: #fff; color: #000; }
 }
+.prova-tabela input.vazio { border-color: rgba(255, 107, 107, .6); }

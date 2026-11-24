@@ -228,7 +228,7 @@ function colunaPodio(a, i) {
 function detalhe(a) {
   const d = el("div", "det");
   provas.forEach((p) => {
-    const pt = (a.pontos || {})[p.id];
+    const pt = (a.pts || {})[p.id];
     const res = (a.resultados || {})[p.id];
     const col = (a.colocacao || {})[p.id];
     const r = el("div", "dr" + (col === 1 ? " g1" : col === 2 ? " g2" : col === 3 ? " g3" : ""));
@@ -248,7 +248,7 @@ function detalhe(a) {
 // Barra empilhada: cada pedaço é o que uma prova rendeu em pontos
 function barra(a, lider) {
   const caixa = el("div", "ar-bar");
-  const partes = provas.map((p, i) => ({ i, v: Number((a.pontos || {})[p.id]) })).filter((x) => x.v > 0);
+  const partes = provas.map((p, i) => ({ i, v: Number((a.pts || {})[p.id]) })).filter((x) => x.v > 0);
   const soma = partes.reduce((s, x) => s + x.v, 0);
   if (soma > 0 && lider > 0) {
     caixa.style.width = Math.max(4, Math.min(100, (soma / lider) * 100)) + "%";
