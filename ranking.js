@@ -2,17 +2,17 @@ import { EVENTO } from "./config.js";
 
 // ---------- Tipos de prova ----------
 export const TIPOS = {
-  tempo:    { nome: "Tempo",       dica: "menor tempo fica em 1º", placeholder: "mm:ss" },
-  reps:     { nome: "Repetições",  dica: "maior número de repetições fica em 1º", placeholder: "reps" },
-  calorias: { nome: "Calorias",    dica: "maior quantidade de calorias fica em 1º", placeholder: "calorias" }
+  tempo:    { nome: "Tempo",       dica: "menor tempo vence", placeholder: "mm:ss" },
+  reps:     { nome: "Repetições",  dica: "maior número de repetições vence", placeholder: "reps" },
+  calorias: { nome: "Calorias",    dica: "ergômetro: maior quantidade de calorias vence", placeholder: "calorias" }
 };
 
 export function provasPadrao() {
-  return normalizarProvas(EVENTO.provas);
+  return EVENTO.provas.map((p) => ({ ...p }));
 }
 
 export function normalizarProvas(lista) {
-  if (!Array.isArray(lista) || lista.length === 0) lista = EVENTO.provas;
+  if (!Array.isArray(lista) || lista.length === 0) return provasPadrao();
   return lista
     .filter((p) => p && p.id)
     .map((p) => ({
@@ -25,6 +25,23 @@ export function normalizarProvas(lista) {
     }));
 }
 
+// ---------- Pontuação ----------
+// modo "auto": os pontos vêm da colocação em cada prova (1º = "primeiro", cada posição seguinte perde "passo").
+// modo "manual": só valem os pontos digitados. Em qualquer modo, ponto digitado à mão tem prioridade.
+export const PONTUACAO_PADRAO = { modo: "auto", primeiro: 100, passo: 5 };
+
+export function normalizarPontuacao(p) {
+  const ok = (x, padrao) => (typeof x === "number" && Number.isFinite(x) && x >= 0 ? x : padrao);
+  return {
+    modo: p && p.modo === "manual" ? "manual" : "auto",
+    primeiro: ok(p && p.primeiro, PONTUACAO_PADRAO.primeiro),
+    passo: ok(p && p.passo, PONTUACAO_PADRAO.passo)
+  };
+}
+
+export function pontosPorColocacao(pos, pont) {
+  return Math.max(0, Math.round((pont.primeiro - (pos - 1) * pont.passo) * 100) / 100);
+}
 
 // ---------- Números ----------
 export const arred = (n) => Math.round(n * 100) / 100;
@@ -106,41 +123,42 @@ export function colocacoes(atletas, prova) {
   return mapa;
 }
 
-// Pontos de cada prova: os que o organizador digitou para a equipe (qualquer valor, aceita decimais)
-export function pontosEfetivos(atleta, provas) {
-  const manual = atleta.pontos || {};
-  const pts = {};
-  provas.forEach((pr) => { if (num(manual[pr.id])) pts[pr.id] = manual[pr.id]; });
-  return { pts };
+export function totalDe(atleta, provas) {
+  const p = atleta.pontos || {};
+  return arred(provas.reduce((soma, pr) => soma + (num(p[pr.id]) ? p[pr.id] : 0), 0));
 }
 
-export function totalDe(pts) {
-  return arred(Object.values(pts).reduce((soma, v) => soma + (num(v) ? v : 0), 0));
-}
-
-// Provas que já têm algum ponto ou resultado lançado
+// Provas que já têm algum resultado lançado
 export function provasLancadas(atletas, provas) {
-  return provas.filter((pr) =>
-    atletas.some((a) => num((a.pontos || {})[pr.id]) || num((a.resultados || {})[pr.id]))
-  );
+  return provas.filter((pr) => atletas.some((a) => num((a.resultados || {})[pr.id])));
 }
 
-// Ordena por pontos (maior primeiro); empate divide a mesma colocação
+// Ranking 100% automático, só pelo resultado de cada prova:
+// em cada prova a equipe é colocada pelo resultado (tempo: menor vence; reps e calorias: maior vence)
+// e recebe pontos pela colocação: 1º = 100, 2º = 95, 3º = 90... (empate divide a mesma colocação).
+// A soma dos pontos das provas ordena o ranking.
 export function classificar(atletas, provas) {
+  const pont = PONTUACAO_PADRAO;
   const mapas = {};
   provas.forEach((p) => { mapas[p.id] = colocacoes(atletas, p); });
 
   const lista = atletas.map((a) => {
     const colocacao = Object.fromEntries(provas.map((p) => [p.id, mapas[p.id].get(a.id)]));
-    const { pts } = pontosEfetivos(a, provas);
+    const pontosEf = {};
+    let total = 0;
+    provas.forEach((p) => {
+      if (colocacao[p.id]) {
+        const v = pontosPorColocacao(colocacao[p.id], pont);
+        pontosEf[p.id] = v;
+        total += v;
+      }
+    });
     return {
       ...a,
-      colocacao,    // colocação em cada prova, automática pelo resultado
-      pts,          // pontos digitados em cada prova
-      total: totalDe(pts),
-      temResultado: provas.some(
-        (p) => num((a.pontos || {})[p.id]) || num((a.resultados || {})[p.id])
-      )
+      total: arred(total),
+      pontosEf,
+      colocacao,
+      temResultado: provas.some((p) => num((a.resultados || {})[p.id]))
     };
   });
 

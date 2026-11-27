@@ -332,21 +332,14 @@ function criarCard(id) {
     inRes.addEventListener("change", () => salvarCampo(id, "resultados", p, inRes));
     campoRes.appendChild(inRes);
 
-    // Pontos: você digita (qualquer valor, aceita decimais, ex.: 8,75)
-    const campoPts = el("label", "pl-campo");
-    campoPts.appendChild(el("span", "", "Pontos"));
-    const inPts = document.createElement("input");
-    inPts.type = "text";
-    inPts.inputMode = "decimal";
-    inPts.placeholder = "0";
-    inPts.setAttribute("aria-label", `Pontos no ${p.label}`);
-    inPts.addEventListener("input", () => inPts.classList.toggle("ok", inPts.value.trim() !== ""));
-    inPts.addEventListener("change", () => salvarCampo(id, "pontos", p, inPts));
-    campoPts.appendChild(inPts);
+    const campoPts = el("div", "pl-campo");
+    campoPts.appendChild(el("span", "", "Pontos (automático)"));
+    const auto = el("div", "pl-auto", "—");
+    campoPts.appendChild(auto);
 
     linha.append(cab, campoRes, campoPts);
     provasBox.appendChild(linha);
-    linhas[p.id] = { inRes, inPts, pcol };
+    linhas[p.id] = { inRes, auto, pcol };
   });
 
   const acoes = el("div", "toolbar-btns");
@@ -371,18 +364,17 @@ function atualizarCard(c, a) {
 
   c.tags.innerHTML = "";
   c.tags.appendChild(el("span", "tag-eq", ROTULO[tipoDe(a)]));
-  if (a.temResultado) c.tags.appendChild(el("span", "tag-eq on", `${a.rank}º no ranking`));
   if (a.origem === "inscricao") c.tags.appendChild(el("span", "tag-eq on", "Inscrição online"));
 
   provas.forEach((p) => {
     const l = c.linhas[p.id];
     if (!l) return;
     const res = (a.resultados || {})[p.id];
-    const pts = (a.pts || {})[p.id];
+    const ef = (a.pontosEf || {})[p.id];
     if (document.activeElement !== l.inRes) l.inRes.value = num(res) ? paraCampo(p.tipo, res) : "";
-    if (document.activeElement !== l.inPts) l.inPts.value = num(pts) ? String(pts).replace(".", ",") : "";
     l.inRes.classList.toggle("ok", num(res));
-    l.inPts.classList.toggle("ok", num(pts));
+    l.auto.textContent = num(ef) ? `${fmt(ef)} pts` : "—";
+    l.auto.classList.toggle("on", num(ef));
     const col = a.colocacao?.[p.id];
     l.pcol.textContent = col ? `${col}º` : "";
   });
@@ -500,7 +492,7 @@ $("btn-csv").addEventListener("click", () => {
     ];
     provas.forEach((p) => {
       const res = (a.resultados || {})[p.id];
-      const pts = (a.pts || {})[p.id];
+      const pts = (a.pontosEf || {})[p.id];
       l.push(num(res) ? fmtResultado(p.tipo, res) : "", num(pts) ? fmt(pts) : "");
     });
     l.push(fmt(a.total));
