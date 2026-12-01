@@ -4,8 +4,14 @@ import { EVENTO } from "./config.js";
 export const TIPOS = {
   tempo:    { nome: "Tempo",       dica: "menor tempo vence", placeholder: "mm:ss" },
   reps:     { nome: "Repetições",  dica: "maior número de repetições vence", placeholder: "reps" },
+  complex:  { nome: "Complexes",   dica: "maior número de complexes vence", placeholder: "complexes" },
+  carga:    { nome: "Carga (kg)",  dica: "maior carga vence", placeholder: "kg" },
+  metros:   { nome: "Metros",      dica: "maior distância em metros vence", placeholder: "metros" },
   calorias: { nome: "Calorias",    dica: "ergômetro: maior quantidade de calorias vence", placeholder: "calorias" }
 };
+
+// Unidade mostrada depois do resultado no ranking
+const UNIDADE = { reps: "reps", complex: "complexes", carga: "kg", metros: "m", calorias: "cal" };
 
 export function provasPadrao() {
   return EVENTO.provas.map((p) => ({ ...p }));
@@ -91,7 +97,8 @@ export function lerResultado(tipo, txt) {
 export function fmtResultado(tipo, v) {
   if (!Number.isFinite(v)) return "";
   if (tipo === "tempo") return fmtTempo(v);
-  return `${fmt(v)} ${tipo === "reps" ? "reps" : "cal"}`;
+  const u = tipo === "complex" && v === 1 ? "complex" : UNIDADE[tipo] || "";
+  return `${fmt(v)} ${u}`.trim();
 }
 
 // Texto para preencher o campo de edição
@@ -104,7 +111,7 @@ export function paraCampo(tipo, v) {
 // ---------- Ranking ----------
 const num = (x) => Number.isFinite(x);
 
-// Colocação em uma prova, pelo resultado: tempo = menor primeiro; reps e calorias = maior primeiro
+// Colocação em uma prova, pelo resultado: tempo = menor primeiro; os demais tipos = maior primeiro
 export function colocacoes(atletas, prova) {
   const com = atletas.filter((a) => num((a.resultados || {})[prova.id]));
   const crescente = prova.tipo === "tempo";

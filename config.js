@@ -20,13 +20,26 @@ export const EVENTO = {
   data: "Domingo, 06/12/2026",   // ex.: "Sábado, 14/11/2026" (deixe "" para esconder)
   local: "",                   // ex.: "Box Central" (deixe "" para esconder)
 
-  // Provas iniciais. Depois é só mexer no painel admin (seção "Provas"):
-  // lá você adiciona, renomeia, reordena e escolhe o tipo de cada uma.
-  // tipo: "tempo" (menor tempo vence) | "reps" (mais repetições vence) | "calorias" (mais calorias vence)
+  // Provas do campeonato. Cada prova com duas pontuações vira duas linhas (A e B).
+  // tipo: "tempo" (menor tempo vence) | "reps" (mais repetições) | "complex" (mais complexes)
+  //       "carga" (maior carga em kg) | "metros" (mais metros) | "calorias" (mais calorias)
+  // Depois de mudar aqui, use o botão "Carregar provas do config.js" no painel admin.
   provas: [
-    { id: "w1",  label: "WOD 1",  tipo: "tempo" },
-    { id: "w2",  label: "WOD 2",  tipo: "reps" },
-    { id: "w3a", label: "WOD 3A", tipo: "tempo" },
-    { id: "w3b", label: "WOD 3B", tipo: "calorias" }
+    {
+      id: "p1a", label: "Prova 1A", tipo: "complex", limite: "6 min (AMRAP)", visivel: true,
+      descricao: "AMRAP 6' – máximo de complexes:\n2 Power Clean\n2 Hang Clean\n1 STOH (Shoulder to Overhead)"
+    },
+    {
+      id: "p1b", label: "Prova 1B", tipo: "carga", limite: "7 min", visivel: true,
+      descricao: "Começa após 2' de descanso (rest) da Parte A\nRM – 4 Clean\nEncontrar a maior carga possível para 4 repetições de Clean dentro de 7 minutos"
+    },
+    {
+      id: "p2a", label: "Prova 2A", tipo: "metros", limite: "15 min", visivel: true,
+      descricao: "Máximo de metros no remo em 15'\nTroca livre entre os integrantes"
+    },
+    {
+      id: "p2b", label: "Prova 2B", tipo: "tempo", limite: "15 min (time cap)", visivel: true,
+      descricao: "For time:\n10 cal bike\n40 wall balls\n60 m sled push (50 kg)\n40 m burpee broad jump\n20 shuffle run (sincronizado)\n40 m burpee broad jump\n60 m sled pull (40 kg)\n40 wall balls\n10 cal bike"
+    }
   ]
 };

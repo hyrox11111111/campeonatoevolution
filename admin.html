@@ -68,10 +68,13 @@
         </p>
         <p class="muted small">
           Escolha como cada prova é medida. <strong>Tempo:</strong> menor tempo fica em 1º.
-          <strong>Repetições</strong> e <strong>calorias:</strong> maior valor fica em 1º.
+          <strong>Repetições, complexes, carga, metros</strong> e <strong>calorias:</strong> maior valor fica em 1º.
         </p>
         <div id="lista-provas"></div>
-        <button class="btn btn-ghost" id="btn-add-prova" type="button">+ Adicionar prova</button>
+        <div class="toolbar-btns">
+          <button class="btn btn-ghost" id="btn-add-prova" type="button">+ Adicionar prova</button>
+          <button class="btn btn-ghost" id="btn-carregar-provas" type="button">Carregar provas do config.js</button>
+        </div>
 
         <div class="desempate-box">
           <label for="sel-desempate">Prova de desempate</label>
@@ -100,7 +103,7 @@
       <div id="lista-admin" class="admin-grid"></div>
     </section>
 
-    <p class="rodape">Versão 17 · desempate por prova, pontuação 100, 99, 98… pelo resultado</p>
+    <p class="rodape">Versão 18 · provas 1A/1B/2A/2B, tipos carga, metros e complexes</p>
   </main>
 
   <script type="module" src="admin.js"></script>

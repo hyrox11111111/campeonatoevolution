@@ -6,7 +6,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { db, auth } from "./firebase.js";
 import {
-  TIPOS, normalizarProvas, classificar, provasLancadas,
+  TIPOS, normalizarProvas, provasPadrao, classificar, provasLancadas,
   lerNumero, lerResultado, paraCampo, fmt, fmtResultado
 } from "./ranking.js";
 
@@ -270,6 +270,18 @@ $("sel-desempate").addEventListener("change", async () => {
   } catch (e) {
     console.error(e);
     alert("Não foi possível salvar o desempate: " + (e.code || e.message));
+  }
+});
+
+// Substitui as provas do site pelas que estão no config.js
+$("btn-carregar-provas").addEventListener("click", () => {
+  const novas = provasPadrao();
+  const nomes = novas.map((p) => p.label).join(", ");
+  if (!confirm(`Trocar as provas atuais por estas do config.js?\n\n${nomes}\n\nResultados lançados em provas que não estão nessa lista deixam de contar.`)) return;
+  const ids = new Set(novas.map((p) => p.id));
+  salvarProvas(novas);
+  if (!ids.has(desempate)) {
+    setDoc(doc(db, "config", "evento"), { desempate: "" }, { merge: true }).catch(console.error);
   }
 });
 

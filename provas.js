@@ -16,7 +16,10 @@ document.title = `Provas · ${EVENTO.nome}`;
 if (EVENTO.data) { $("data-evento").textContent = EVENTO.data; $("data-evento").hidden = false; }
 if (EVENTO.local) { $("local").textContent = EVENTO.local; $("local").hidden = false; }
 
-const ROTULO_TIPO = { tempo: "Por tempo", reps: "Por repetições", calorias: "Por calorias" };
+const ROTULO_TIPO = {
+  tempo: "Por tempo", reps: "Por repetições", complex: "Por complexes",
+  carga: "Por carga", metros: "Por metros", calorias: "Por calorias"
+};
 const maiuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 // "3x 400 m de corrida" -> destaque "3x" + texto. Linhas sem número ficam só com o texto.
