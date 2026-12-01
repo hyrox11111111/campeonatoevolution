@@ -2,7 +2,7 @@ import { EVENTO } from "./config.js";
 
 // ---------- Tipos de prova ----------
 export const TIPOS = {
-  tempo:    { nome: "Tempo",       dica: "menor tempo vence", placeholder: "mm:ss" },
+  tempo:    { nome: "Tempo",       dica: "menor tempo vence", placeholder: "mm:ss ou CAP+reps" },
   reps:     { nome: "Repetições",  dica: "maior número de repetições vence", placeholder: "reps" },
   complex:  { nome: "Complexes",   dica: "maior número de complexes vence", placeholder: "complexes" },
   carga:    { nome: "Carga (kg)",  dica: "maior carga vence", placeholder: "kg" },
@@ -18,7 +18,7 @@ export function provasPadrao() {
 }
 
 export function normalizarProvas(lista) {
-  if (!Array.isArray(lista) || lista.length === 0) return provasPadrao();
+  if (!Array.isArray(lista) || lista.length === 0) lista = provasPadrao();
   return lista
     .filter((p) => p && p.id)
     .map((p) => ({
@@ -27,8 +27,21 @@ export function normalizarProvas(lista) {
       tipo: TIPOS[p.tipo] ? p.tipo : "tempo",
       descricao: String(p.descricao || ""),   // movimentos, um por linha
       limite: String(p.limite || ""),         // ex.: "15 min"
-      visivel: p.visivel === true             // aparece na página Provas?
+      visivel: p.visivel === true,            // aparece na página Provas?
+      publicada: p.publicada === true,        // resultado já conta no ranking público?
+      publicadaEm: Number(p.publicadaEm) || 0 // quando foi publicada (para as setas ▲▼)
     }));
+}
+
+// Provas cujo resultado já foi publicado no ranking do site
+export function provasPublicadas(provas) {
+  return provas.filter((p) => p.publicada);
+}
+
+// A prova publicada mais recentemente (entre as que têm resultado)
+export function ultimaPublicada(lancadas) {
+  if (!lancadas.length) return null;
+  return lancadas.reduce((a, b) => (b.publicadaEm >= a.publicadaEm ? b : a));
 }
 
 // ---------- Pontuação ----------
@@ -62,24 +75,43 @@ export function lerNumero(txt) {
   return Number(t);
 }
 
-// Aceita "12:34", "1:02:03", "12:34,5" ou só segundos ("95")
+// ---------- Time cap ----------
+// Equipe que estourou o time cap é gravada como CAP_BASE + reps que faltaram.
+// Assim ela fica sempre depois de quem terminou, e entre as que estouraram
+// fica na frente quem deixou menos reps para trás. "CAP" sozinho = CAP+0.
+export const CAP_BASE = 1e6;
+export const ehCap = (v) => Number.isFinite(v) && v >= CAP_BASE;
+
+// Aceita "12:34", "1:02:03", "12:34,5" e, se estourou o cap, "CAP+12" / "CAP 12" / "CAP".
+// Número solto ("12") é recusado, para não virar 12 segundos por engano.
 export function lerTempo(txt) {
   const t = String(txt).trim().replace(/\s/g, "").replace(",", ".");
   if (t === "") return NaN;
+
+  const cap = t.toUpperCase().match(/^CAP\+?(\d+)?$/);
+  if (cap) return CAP_BASE + Number(cap[1] || 0);
+
   const partes = t.split(":");
-  if (partes.length > 3) return NaN;
+  if (partes.length < 2 || partes.length > 3) return NaN;
   let total = 0;
   for (let i = 0; i < partes.length; i++) {
+    const primeira = i === 0;
     const ultima = i === partes.length - 1;
-    const padrao = ultima ? /^(\d+\.?\d*|\.\d+)$/ : /^\d+$/;
+    const padrao = primeira ? /^\d+$/ : ultima ? /^\d{1,2}(\.\d+)?$/ : /^\d{1,2}$/;
     if (!padrao.test(partes[i])) return NaN;
-    total = total * 60 + Number(partes[i]);
+    const v = Number(partes[i]);
+    if (!primeira && v >= 60) return NaN; // segundos (e minutos, em h:mm:ss) vão até 59
+    total = total * 60 + v;
   }
   return total;
 }
 
 export function fmtTempo(seg) {
   if (!Number.isFinite(seg)) return "";
+  if (ehCap(seg)) {
+    const r = arred(seg - CAP_BASE);
+    return r > 0 ? `CAP +${fmt(r)} reps` : "CAP";
+  }
   seg = arred(seg);
   const h = Math.floor(seg / 3600);
   const m = Math.floor((seg % 3600) / 60);
@@ -104,6 +136,10 @@ export function fmtResultado(tipo, v) {
 // Texto para preencher o campo de edição
 export function paraCampo(tipo, v) {
   if (!Number.isFinite(v)) return "";
+  if (tipo === "tempo" && ehCap(v)) {
+    const r = arred(v - CAP_BASE);
+    return r > 0 ? `CAP+${String(r).replace(".", ",")}` : "CAP";
+  }
   if (tipo === "tempo") return fmtTempo(v);
   return String(v).replace(".", ",");
 }

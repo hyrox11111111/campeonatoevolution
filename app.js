@@ -4,7 +4,8 @@ import {
 import { db } from "./firebase.js";
 import { EVENTO } from "./config.js";
 import {
-  classificar, provasLancadas, normalizarProvas, PONTUACAO_PADRAO, fmt, fmtResultado
+  classificar, provasLancadas, normalizarProvas, provasPublicadas, ultimaPublicada,
+  PONTUACAO_PADRAO, fmt, fmtResultado
 } from "./ranking.js";
 
 const $ = (id) => document.getElementById(id);
@@ -89,21 +90,14 @@ window.addEventListener("hashchange", () => {
   if (t) { tipoSel = t; render(); }
 });
 
-// ---------- Subiu ou desceu desde a prova anterior ----------
-function movimentos(grupo, lancadas) {
+// ---------- Subiu ou desceu desde a última prova publicada ----------
+function movimentos(grupo, pub, lancadas) {
   const mapa = new Map();
   if (lancadas.length < 2) return mapa;
-  const ultima = lancadas[lancadas.length - 1];
-  const antes = provas.filter((p) => p.id !== ultima.id);
-  const semUltima = grupo.map((a) => {
-    const pontos = { ...(a.pontos || {}) };
-    const resultados = { ...(a.resultados || {}) };
-    delete pontos[ultima.id];
-    delete resultados[ultima.id];
-    return { ...a, pontos, resultados };
-  });
-  const anterior = new Map(classificar(semUltima, antes, desempate).map((a) => [a.id, a]));
-  classificar(grupo, provas, desempate).forEach((a) => {
+  const ultima = ultimaPublicada(lancadas);
+  const antes = pub.filter((p) => p.id !== ultima.id);
+  const anterior = new Map(classificar(grupo, antes, desempate).map((a) => [a.id, a]));
+  classificar(grupo, pub, desempate).forEach((a) => {
     const p = anterior.get(a.id);
     if (a.temResultado && p && p.temResultado) mapa.set(a.id, p.rank - a.rank);
   });
@@ -133,10 +127,12 @@ function render() {
     seg.appendChild(b);
   });
 
+  // Só as provas publicadas pelo organizador contam no ranking do site
+  const pub = provasPublicadas(provas);
   const grupo = base.filter((a) => a.tipo === tipoSel);
-  const todos = classificar(grupo, provas, desempate);
-  const lancadas = provasLancadas(grupo, provas);
-  const mov = movimentos(grupo, lancadas);
+  const todos = classificar(grupo, pub, desempate);
+  const lancadas = provasLancadas(grupo, pub);
+  const mov = movimentos(grupo, pub, lancadas);
   const lider = todos.length ? todos[0].total : 0;
 
   // Resumo no topo
@@ -154,7 +150,7 @@ function render() {
 
   $("link-provas").hidden = !provas.some((p) => p.visivel);
   $("status").textContent = lancadas.length
-    ? `Ao vivo · após ${lancadas[lancadas.length - 1].label}`
+    ? `Ao vivo · após ${ultimaPublicada(lancadas).label}`
     : "Aguardando resultados";
   const provaDsp = provas.find((p) => p.id === desempate);
   const comoPontua =
@@ -196,11 +192,12 @@ function render() {
 
   // Legenda das cores das barras
   provas.forEach((p, i) => {
+    if (!p.publicada) return;
     const item = el("span");
     item.append(el("i", tom(i)), document.createTextNode(p.label));
     leg.appendChild(item);
   });
-  leg.hidden = false;
+  leg.hidden = !leg.childElementCount;
 
   linhas.forEach((a, i) => lista.appendChild(linhaEquipe(a, lider, mov, i)));
 }
@@ -240,6 +237,13 @@ function detalhe(a) {
     const pt = (a.pontosEf || {})[p.id];
     const res = (a.resultados || {})[p.id];
     const col = (a.colocacao || {})[p.id];
+    // Prova ainda não publicada: não mostra resultado nem colocação
+    if (!p.publicada) {
+      const r = el("div", "dr");
+      r.append(el("span", "dl", p.label), el("span", "dm", "Aguardando"), el("strong", "dp", "—"));
+      d.appendChild(r);
+      return;
+    }
     const r = el("div", "dr" + (col === 1 ? " g1" : col === 2 ? " g2" : col === 3 ? " g3" : ""));
     const meio = [num(res) ? fmtResultado(p.tipo, res) : "", col ? col + "º" : ""]
       .filter(Boolean)

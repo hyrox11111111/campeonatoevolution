@@ -6,7 +6,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { db, auth } from "./firebase.js";
 import {
-  TIPOS, normalizarProvas, provasPadrao, classificar, provasLancadas,
+  TIPOS, normalizarProvas, provasPadrao, classificar, provasLancadas, provasPublicadas,
   lerNumero, lerResultado, paraCampo, fmt, fmtResultado
 } from "./ranking.js";
 
@@ -30,9 +30,10 @@ const subtitulo = (a) =>
 const lerIntegrantes = (txt) =>
   String(txt || "").split(",").map((t) => t.trim().replace(/\s+/g, " ")).filter(Boolean).slice(0, 6);
 // Duplas e trios são categorias separadas: cada uma tem o seu ranking
-function rankingPorCategoria() {
-  const duplas = classificar(atletas.filter((a) => tipoDe(a) === "dupla"), provas, desempate);
-  const trios = classificar(atletas.filter((a) => tipoDe(a) !== "dupla"), provas, desempate);
+// lista = quais provas contam (padrão: todas, para você ver colocação e pontos antes de publicar)
+function rankingPorCategoria(lista = provas) {
+  const duplas = classificar(atletas.filter((a) => tipoDe(a) === "dupla"), lista, desempate);
+  const trios = classificar(atletas.filter((a) => tipoDe(a) !== "dupla"), lista, desempate);
   return { duplas, trios, todos: [...duplas, ...trios] };
 }
 const iniciais = (nome) => {
@@ -211,7 +212,24 @@ function renderProvas() {
       salvarProvas(provas.map((x) => (x.id === p.id ? { ...x, visivel: cb.checked } : x)));
     });
     mostrar.append(cb, document.createTextNode("Mostrar no site"));
-    extra.append(lim, mostrar);
+
+    // Publicar o resultado: só depois disso a prova conta no ranking do site
+    const publicar = el("label", "pv-check pv-pub" + (p.publicada ? " on" : ""));
+    const cbPub = document.createElement("input");
+    cbPub.type = "checkbox";
+    cbPub.checked = p.publicada === true;
+    cbPub.addEventListener("change", () => {
+      const ligar = cbPub.checked;
+      const msg = ligar
+        ? `Publicar o resultado da ${p.label}? Ela passa a contar no ranking do site agora.`
+        : `Tirar a ${p.label} do ranking do site? Os resultados continuam guardados aqui.`;
+      if (!confirm(msg)) { cbPub.checked = !ligar; return; }
+      salvarProvas(provas.map((x) =>
+        x.id === p.id ? { ...x, publicada: ligar, publicadaEm: ligar ? Date.now() : 0 } : x
+      ));
+    });
+    publicar.append(cbPub, document.createTextNode("Resultado publicado no ranking"));
+    extra.append(lim, mostrar, publicar);
 
     const acoes = el("div", "prova-acoes");
     const sobe = el("button", "btn btn-ghost", "↑");
@@ -305,6 +323,8 @@ function render() {
 
   const cat = rankingPorCategoria();
   const porId = new Map(cat.todos.map((a) => [a.id, a]));
+  // Total igual ao do site: só provas publicadas
+  const porIdSite = new Map(rankingPorCategoria(provasPublicadas(provas)).todos.map((a) => [a.id, a]));
   const ordenados = [...atletas].sort((a, b) =>
     String(a.nome).localeCompare(String(b.nome), "pt-BR")
   );
@@ -317,7 +337,7 @@ function render() {
   ordenados.forEach((a, i) => {
     let c = cards.get(a.id);
     if (!c) { c = criarCard(a.id); cards.set(a.id, c); }
-    atualizarCard(c, porId.get(a.id));
+    atualizarCard(c, porId.get(a.id), porIdSite.get(a.id));
     if (grid.children[i] !== c.root) grid.insertBefore(c.root, grid.children[i] || null);
   });
 
@@ -331,6 +351,7 @@ function render() {
   $("st-duplas").textContent = cat.duplas.length;
   $("st-trios").textContent = cat.trios.length;
   $("st-provas").textContent = `${provasLancadas(atletas, provas).length}/${provas.length}`;
+  $("st-publicadas").textContent = `${provas.filter((p) => p.publicada).length}/${provas.length}`;
   renderInsc();
 }
 
@@ -350,7 +371,10 @@ function criarCard(id) {
   const box = el("span", "box-atleta");
   textos.append(nome, tags, box);
   const total = el("span", "contador");
-  topo.append(avatar, textos, total);
+  const pend = el("span", "total-pend");
+  const totalBox = el("div", "total-box");
+  totalBox.append(total, pend);
+  topo.append(avatar, textos, totalBox);
 
   const provasBox = el("div", "provas-lista");
   const linhas = {};
@@ -361,7 +385,9 @@ function criarCard(id) {
     const pnome = el("span", "pl-nome", p.label);
     const ptipo = el("span", "pl-tipo", TIPOS[p.tipo].nome);
     const pcol = el("span", "pl-col");
-    cab.append(pnome, ptipo, pcol);
+    cab.append(pnome, ptipo);
+    if (!p.publicada) cab.appendChild(el("span", "pl-tipo pl-pend", "Não publicada"));
+    cab.appendChild(pcol);
 
     const campoRes = el("label", "pl-campo");
     campoRes.appendChild(el("span", "", "Resultado"));
@@ -394,15 +420,19 @@ function criarCard(id) {
   acoes.append(editar, excluir);
 
   root.append(topo, provasBox, acoes);
-  return { root, nome, tags, box, avatar, total, linhas };
+  return { root, nome, tags, box, avatar, total, pend, linhas };
 }
 
-function atualizarCard(c, a) {
+function atualizarCard(c, a, site) {
   if (!a) return;
   c.nome.textContent = a.nome;
   c.avatar.textContent = iniciais(a.nome);
   c.box.textContent = subtitulo(a) || "Sem integrantes";
-  c.total.textContent = `${fmt(a.total)} pts`;
+  const noSite = site ? site.total : 0;
+  c.total.textContent = `${fmt(noSite)} pts`;
+  c.total.title = "Total que aparece no site (só provas publicadas)";
+  const falta = Math.round((a.total - noSite) * 100) / 100;
+  c.pend.textContent = falta > 0 ? `+${fmt(falta)} a publicar` : "";
 
   c.tags.innerHTML = "";
   c.tags.appendChild(el("span", "tag-eq", ROTULO[tipoDe(a)]));
@@ -445,7 +475,8 @@ async function salvarCampo(id, campo, prova, input) {
     if (!num(v) || (campo === "resultados" && v < 0)) {
       alert(
         campo === "resultados" && prova.tipo === "tempo"
-          ? "Digite o tempo assim: 12:34 (minutos:segundos) ou 1:02:03."
+          ? "Digite o tempo assim: 12:34 (minutos:segundos) ou 1:02:03.\n" +
+            "Se a equipe estourou o time cap, digite CAP+ e as reps que faltaram (ex.: CAP+12)."
           : "Digite um número (pode usar vírgula, ex.: 87,5)."
       );
       reverter();

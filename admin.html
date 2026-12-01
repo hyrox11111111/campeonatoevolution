@@ -45,6 +45,7 @@
         <div class="stat"><strong id="st-duplas">0</strong><span>Duplas</span></div>
         <div class="stat"><strong id="st-trios">0</strong><span>Trios</span></div>
         <div class="stat"><strong id="st-provas">0/0</strong><span>Provas lançadas</span></div>
+        <div class="stat"><strong id="st-publicadas">0/0</strong><span>Publicadas no site</span></div>
       </div>
 
       <!-- Inscrições -->
@@ -64,11 +65,15 @@
       <section class="card provas-card">
         <h2>Provas</h2>
         <p class="muted small">
-          Escolha como cada prova é medida. Os pontos são calculados sozinhos pelo resultado: 1º lugar 100, depois −1 por posição (100, 99, 98…). Escreva o que se faz em cada uma, se quiser. Marque <strong>Mostrar no site</strong> para ela aparecer na página Provas (as outras ficam como "será revelado no dia").
+          Escolha como cada prova é medida. <strong>Tempo:</strong> menor tempo fica em 1º
+          (quem estourou o time cap: digite <strong>CAP+12</strong>, sendo 12 as reps que faltaram).
+          <strong>Repetições, complexes, carga, metros</strong> e <strong>calorias:</strong> maior valor fica em 1º.
+          Os pontos saem sozinhos pela colocação: 1º lugar 100, depois −1 por posição (100, 99, 98…).
         </p>
         <p class="muted small">
-          Escolha como cada prova é medida. <strong>Tempo:</strong> menor tempo fica em 1º.
-          <strong>Repetições, complexes, carga, metros</strong> e <strong>calorias:</strong> maior valor fica em 1º.
+          <strong>Mostrar no site</strong>: a descrição aparece na página Provas (as outras ficam como "será revelado no dia").
+          <strong>Resultado publicado no ranking</strong>: só depois de marcar isso a prova conta no ranking do site.
+          Lance todas as baterias e publique no fim; até lá, a prova fica fora do ranking e da página do site.
         </p>
         <div id="lista-provas"></div>
         <div class="toolbar-btns">
@@ -103,7 +108,7 @@
       <div id="lista-admin" class="admin-grid"></div>
     </section>
 
-    <p class="rodape">Versão 18 · provas 1A/1B/2A/2B, tipos carga, metros e complexes</p>
+    <p class="rodape">Versão 19 · publicar prova, time cap (CAP+reps) e tempo só em mm:ss</p>
   </main>
 
   <script type="module" src="admin.js"></script>

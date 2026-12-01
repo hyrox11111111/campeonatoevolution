@@ -1046,3 +1046,12 @@ textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3
   .contador { background: none; border-color: #999; }
   .pos-in input { border: 1px solid #999; background: #fff; color: #000; }
 }
+
+/* v19 · Publicar prova */
+.resumo-admin { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 560px) { .resumo-admin { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pl-tipo.pl-pend { color: #e0a06a; border-color: rgba(224, 160, 106, .45); }
+.pv-check.pv-pub.on { color: var(--accent); }
+/* Detalhe da equipe: 1º/2º/3º na prova muda só a cor do texto, sem fundo colorido */
+.dr.g1, .dr.g2, .dr.g3 { background: none; }
+.total-pend { display: block; margin-top: 4px; font-size: 11px; color: #e0a06a; text-align: right; }
