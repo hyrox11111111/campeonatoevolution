@@ -64,7 +64,7 @@
       <section class="card provas-card">
         <h2>Provas</h2>
         <p class="muted small">
-          Escolha como cada prova é medida. Os pontos são calculados sozinhos pelo resultado: 1º lugar 100, depois −5 por posição. Escreva o que se faz em cada uma, se quiser. Marque <strong>Mostrar no site</strong> para ela aparecer na página Provas (as outras ficam como "será revelado no dia").
+          Escolha como cada prova é medida. Os pontos são calculados sozinhos pelo resultado: 1º lugar 100, depois −1 por posição (100, 99, 98…). Escreva o que se faz em cada uma, se quiser. Marque <strong>Mostrar no site</strong> para ela aparecer na página Provas (as outras ficam como "será revelado no dia").
         </p>
         <p class="muted small">
           Escolha como cada prova é medida. <strong>Tempo:</strong> menor tempo fica em 1º.
@@ -72,6 +72,15 @@
         </p>
         <div id="lista-provas"></div>
         <button class="btn btn-ghost" id="btn-add-prova" type="button">+ Adicionar prova</button>
+
+        <div class="desempate-box">
+          <label for="sel-desempate">Prova de desempate</label>
+          <select id="sel-desempate"></select>
+          <p class="muted small">
+            Se duas equipes terminarem com os <strong>mesmos pontos</strong>, fica na frente quem foi melhor na prova escolhida aqui
+            (por exemplo, a parte B de uma prova dividida em A e B).
+          </p>
+        </div>
       </section>
 
       <form id="form-novo" class="novo-atleta novo-equipe">
@@ -91,7 +100,7 @@
       <div id="lista-admin" class="admin-grid"></div>
     </section>
 
-    <p class="rodape">Versão 15 · pontuação automática pelo resultado, duplas e trios</p>
+    <p class="rodape">Versão 17 · desempate por prova, pontuação 100, 99, 98… pelo resultado</p>
   </main>
 
   <script type="module" src="admin.js"></script>

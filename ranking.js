@@ -28,7 +28,7 @@ export function normalizarProvas(lista) {
 // ---------- Pontuação ----------
 // modo "auto": os pontos vêm da colocação em cada prova (1º = "primeiro", cada posição seguinte perde "passo").
 // modo "manual": só valem os pontos digitados. Em qualquer modo, ponto digitado à mão tem prioridade.
-export const PONTUACAO_PADRAO = { modo: "auto", primeiro: 100, passo: 5 };
+export const PONTUACAO_PADRAO = { modo: "auto", primeiro: 100, passo: 1 };
 
 export function normalizarPontuacao(p) {
   const ok = (x, padrao) => (typeof x === "number" && Number.isFinite(x) && x >= 0 ? x : padrao);
@@ -135,10 +135,12 @@ export function provasLancadas(atletas, provas) {
 
 // Ranking 100% automático, só pelo resultado de cada prova:
 // em cada prova a equipe é colocada pelo resultado (tempo: menor vence; reps e calorias: maior vence)
-// e recebe pontos pela colocação: 1º = 100, 2º = 95, 3º = 90... (empate divide a mesma colocação).
-// A soma dos pontos das provas ordena o ranking.
-export function classificar(atletas, provas) {
+// e recebe pontos pela colocação: 1º = 100, 2º = 99, 3º = 98... (empate divide a mesma colocação).
+// A soma dos pontos das provas ordena o ranking. Em caso de empate nos pontos, vale o desempate:
+// quem foi melhor na prova escolhida como desempate (se houver) fica na frente.
+export function classificar(atletas, provas, desempate) {
   const pont = PONTUACAO_PADRAO;
+  const prova_dsp = provas.some((p) => p.id === desempate) ? desempate : "";
   const mapas = {};
   provas.forEach((p) => { mapas[p.id] = colocacoes(atletas, p); });
 
@@ -158,6 +160,8 @@ export function classificar(atletas, provas) {
       total: arred(total),
       pontosEf,
       colocacao,
+      // pontos na prova de desempate (quem não fez essa prova fica atrás)
+      pd: prova_dsp && num(pontosEf[prova_dsp]) ? pontosEf[prova_dsp] : -1,
       temResultado: provas.some((p) => num((a.resultados || {})[p.id]))
     };
   });
@@ -166,13 +170,21 @@ export function classificar(atletas, provas) {
     (x, y) =>
       Number(y.temResultado) - Number(x.temResultado) ||
       y.total - x.total ||
+      y.pd - x.pd ||
       String(x.nome).localeCompare(String(y.nome), "pt-BR")
   );
 
-  let rank = 0, anterior = null;
+  // Mesma colocação só se empatar nos pontos E no desempate
+  let rank = 0, anteriorTotal = null, anteriorPd = null;
   lista.forEach((a, i) => {
-    if (a.total !== anterior) { rank = i + 1; anterior = a.total; }
+    if (a.total !== anteriorTotal || a.pd !== anteriorPd) { rank = i + 1; anteriorTotal = a.total; anteriorPd = a.pd; }
     a.rank = rank;
+  });
+
+  // Marca quem foi separado pelo desempate (mesmos pontos, colocações diferentes)
+  lista.forEach((a, i) => {
+    const igual = (b) => b && b.temResultado && b.total === a.total && b.rank !== a.rank;
+    a.desempatado = !!prova_dsp && a.temResultado && (igual(lista[i - 1]) || igual(lista[i + 1]));
   });
   return lista;
 }

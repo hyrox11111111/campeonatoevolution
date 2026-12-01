@@ -31,8 +31,8 @@ const lerIntegrantes = (txt) =>
   String(txt || "").split(",").map((t) => t.trim().replace(/\s+/g, " ")).filter(Boolean).slice(0, 6);
 // Duplas e trios são categorias separadas: cada uma tem o seu ranking
 function rankingPorCategoria() {
-  const duplas = classificar(atletas.filter((a) => tipoDe(a) === "dupla"), provas);
-  const trios = classificar(atletas.filter((a) => tipoDe(a) !== "dupla"), provas);
+  const duplas = classificar(atletas.filter((a) => tipoDe(a) === "dupla"), provas, desempate);
+  const trios = classificar(atletas.filter((a) => tipoDe(a) !== "dupla"), provas, desempate);
   return { duplas, trios, todos: [...duplas, ...trios] };
 }
 const iniciais = (nome) => {
@@ -43,6 +43,7 @@ const iniciais = (nome) => {
 
 let atletas = [];
 let provas = normalizarProvas(null);
+let desempate = "";
 let abertas = true;
 let unsubs = [];
 let filtroAdmin = "";
@@ -78,6 +79,8 @@ onAuthStateChanged(auth, (user) => {
       (snap) => {
         provas = normalizarProvas(snap.exists() ? snap.data().provas : null);
         abertas = snap.exists() ? snap.data().inscricoesAbertas !== false : true;
+        desempate = snap.exists() ? String(snap.data().desempate || "") : "";
+        renderDesempate();
         renderProvas();
         render();
       },
@@ -242,6 +245,33 @@ function excluirProva(p) {
   if (!confirm(`Excluir a prova "${p.label}"? Os pontos e resultados dela deixam de contar no ranking.`)) return;
   salvarProvas(provas.filter((x) => x.id !== p.id));
 }
+
+// ---------- Prova de desempate ----------
+function renderDesempate() {
+  const sel = $("sel-desempate");
+  if (document.activeElement === sel) return;
+  sel.innerHTML = "";
+  const nenhum = document.createElement("option");
+  nenhum.value = "";
+  nenhum.textContent = "Sem desempate (equipes empatadas dividem a colocação)";
+  sel.appendChild(nenhum);
+  provas.forEach((p) => {
+    const o = document.createElement("option");
+    o.value = p.id;
+    o.textContent = `Desempatar por ${p.label}`;
+    sel.appendChild(o);
+  });
+  sel.value = provas.some((p) => p.id === desempate) ? desempate : "";
+}
+
+$("sel-desempate").addEventListener("change", async () => {
+  try {
+    await setDoc(doc(db, "config", "evento"), { desempate: $("sel-desempate").value }, { merge: true });
+  } catch (e) {
+    console.error(e);
+    alert("Não foi possível salvar o desempate: " + (e.code || e.message));
+  }
+});
 
 $("btn-add-prova").addEventListener("click", () => {
   const n = provas.length + 1;

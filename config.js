@@ -17,7 +17,7 @@ export const firebaseConfig = {
 export const EVENTO = {
   nome: "Campeonato",          // título grande da página
   modalidade: "",              // texto pequeno acima do título (deixe "" para esconder)
-  data: "",                    // ex.: "Sábado, 14/11/2026" (deixe "" para esconder)
+  data: "Domingo, 06/12/2026",   // ex.: "Sábado, 14/11/2026" (deixe "" para esconder)
   local: "",                   // ex.: "Box Central" (deixe "" para esconder)
 
   // Provas iniciais. Depois é só mexer no painel admin (seção "Provas"):

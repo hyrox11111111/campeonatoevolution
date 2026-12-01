@@ -41,6 +41,7 @@ if (EVENTO.local) { $("local").textContent = EVENTO.local; $("local").hidden = f
 
 let atletas = [];
 let provas = normalizarProvas(null);
+let desempate = "";
 let filtro = "";
 const daHash = () => (location.hash === "#duplas" ? "dupla" : location.hash === "#trios" ? "trio" : "");
 let tipoSel = daHash(); // categoria mostrada: dupla | trio (duplas e trios têm ranking separado)
@@ -51,6 +52,7 @@ onSnapshot(
   doc(db, "config", "evento"),
   (snap) => {
     provas = normalizarProvas(snap.exists() ? snap.data().provas : null);
+    desempate = snap.exists() ? String(snap.data().desempate || "") : "";
     $("link-inscricao").hidden = snap.exists() && snap.data().inscricoesAbertas === false;
     render();
   },
@@ -100,8 +102,8 @@ function movimentos(grupo, lancadas) {
     delete resultados[ultima.id];
     return { ...a, pontos, resultados };
   });
-  const anterior = new Map(classificar(semUltima, antes).map((a) => [a.id, a]));
-  classificar(grupo, provas).forEach((a) => {
+  const anterior = new Map(classificar(semUltima, antes, desempate).map((a) => [a.id, a]));
+  classificar(grupo, provas, desempate).forEach((a) => {
     const p = anterior.get(a.id);
     if (a.temResultado && p && p.temResultado) mapa.set(a.id, p.rank - a.rank);
   });
@@ -132,7 +134,7 @@ function render() {
   });
 
   const grupo = base.filter((a) => a.tipo === tipoSel);
-  const todos = classificar(grupo, provas);
+  const todos = classificar(grupo, provas, desempate);
   const lancadas = provasLancadas(grupo, provas);
   const mov = movimentos(grupo, lancadas);
   const lider = todos.length ? todos[0].total : 0;
@@ -154,9 +156,11 @@ function render() {
   $("status").textContent = lancadas.length
     ? `Ao vivo · após ${lancadas[lancadas.length - 1].label}`
     : "Aguardando resultados";
+  const provaDsp = provas.find((p) => p.id === desempate);
   const comoPontua =
     `Pontos pela colocação em cada prova: 1º lugar ${fmt(PONTUACAO_PADRAO.primeiro)} pts, ` +
-    `−${fmt(PONTUACAO_PADRAO.passo)} por posição.`;
+    `−${fmt(PONTUACAO_PADRAO.passo)} por posição.` +
+    (provaDsp ? ` Em caso de empate, vale o desempate na prova ${provaDsp.label}.` : "");
   $("regra").textContent = todos.length
     ? `Toque em uma equipe para ver o resultado de cada prova. ${comoPontua}`
     : "";
@@ -293,6 +297,7 @@ function linhaEquipe(a, lider, mov, i) {
   const info = el("div", "ar-info");
   const nome = el("div", "ar-nome", a.nome);
   nome.appendChild(el("span", "tp", ROTULO[a.tipo]));
+  if (a.desempatado) nome.appendChild(el("span", "tp tp-d", "Desempate"));
   info.appendChild(nome);
   if (integrantesDe(a).length) info.appendChild(el("div", "ar-mem", integrantesDe(a).join(" · ")));
 

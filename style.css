@@ -1028,6 +1028,12 @@ textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3
 }
 .pl-auto.on { color: var(--accent); border-color: rgba(255, 230, 0, .35); background: #16150a; }
 
+/* Desempate */
+.desempate-box { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.desempate-box label { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: #d6d6da; letter-spacing: .3px; }
+.desempate-box p { margin: 10px 0 0; }
+.tp.tp-d { color: var(--accent); border-color: rgba(255, 230, 0, .4); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
