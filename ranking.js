@@ -82,6 +82,17 @@ export function lerNumero(txt) {
 export const CAP_BASE = 1e6;
 export const ehCap = (v) => Number.isFinite(v) && v >= CAP_BASE;
 
+// Time cap da prova, em segundos, lido do campo "Tempo limite"
+// ("15 min", "15 min (time cap)", "15'", "15:00"). Sem número = NaN (sem checagem).
+export function capDaProva(p) {
+  const t = String((p && p.limite) || "");
+  let m = t.match(/(\d+):(\d{2})/);
+  if (m) return Number(m[1]) * 60 + Number(m[2]);
+  m = t.match(/(\d+(?:[.,]\d+)?)\s*(?:min|'|’|′)/i);
+  if (m) return Math.round(Number(m[1].replace(",", ".")) * 60);
+  return NaN;
+}
+
 // Aceita "12:34", "1:02:03", "12:34,5" e, se estourou o cap, "CAP+12" / "CAP 12" / "CAP".
 // Número solto ("12") é recusado, para não virar 12 segundos por engano.
 export function lerTempo(txt) {

@@ -1055,3 +1055,12 @@ textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3
 /* Detalhe da equipe: 1º/2º/3º na prova muda só a cor do texto, sem fundo colorido */
 .dr.g1, .dr.g2, .dr.g3 { background: none; }
 .total-pend { display: block; margin-top: 4px; font-size: 11px; color: #e0a06a; text-align: right; }
+.pl-campo input.acima-cap { border-color: #e0a06a; color: #e0a06a; background: #1d140c; }
+
+/* v19.2 · Abas Duplas | Trios no admin */
+.seg-admin { margin: 18px 0 10px; }
+.seg-admin button { font-size: 15px; padding: 11px 6px; text-transform: uppercase; letter-spacing: .5px; }
+#aviso-cat { margin: 10px 0; }
+.atleta.cat-dupla { border-top: 3px solid #5aa9ff; }
+.atleta:not(.cat-dupla) { border-top: 3px solid var(--accent); }
+@media print { .seg-admin, #aviso-cat { display: none !important; } }

@@ -101,14 +101,16 @@
         <button class="btn" type="submit">Adicionar equipe</button>
       </form>
 
+      <div class="seg seg-admin" id="filtro-cat" role="tablist" aria-label="Categoria"></div>
       <input type="search" id="busca-admin" placeholder="Buscar equipe ou integrante" autocomplete="off" />
+      <p id="aviso-cat" class="muted small" hidden></p>
 
       <p id="msg-admin" class="muted small" aria-live="polite"></p>
       <p id="vazio" class="muted small" hidden>Nenhuma equipe ainda. Divulgue o link de inscrição ou adicione uma acima.</p>
       <div id="lista-admin" class="admin-grid"></div>
     </section>
 
-    <p class="rodape">Versão 19 · publicar prova, time cap (CAP+reps) e tempo só em mm:ss</p>
+    <p class="rodape">Versão 19.2 · abas Duplas/Trios no admin, publicar prova, time cap (CAP+reps, bloqueia tempo acima do cap) e tempo só em mm:ss</p>
   </main>
 
   <script type="module" src="admin.js"></script>

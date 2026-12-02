@@ -7,7 +7,7 @@ import {
 import { db, auth } from "./firebase.js";
 import {
   TIPOS, normalizarProvas, provasPadrao, classificar, provasLancadas, provasPublicadas,
-  lerNumero, lerResultado, paraCampo, fmt, fmtResultado
+  lerNumero, lerResultado, paraCampo, fmt, fmtResultado, fmtTempo, ehCap, capDaProva
 } from "./ranking.js";
 
 const $ = (id) => document.getElementById(id);
@@ -48,6 +48,9 @@ let desempate = "";
 let abertas = true;
 let unsubs = [];
 let filtroAdmin = "";
+// Categoria mostrada na lista do admin (duplas e trios separados para não misturar na hora de lançar)
+let catAdmin = (() => { try { return localStorage.getItem("catAdmin") || ""; } catch { return ""; } })();
+const NOME_CAT = { dupla: ["Dupla", "Duplas"], trio: ["Trio", "Trios"] };
 let chaveProvas = "";
 const cards = new Map(); // id -> { root, nome, tags, box, avatar, total, linhas }
 
@@ -341,11 +344,46 @@ function render() {
     if (grid.children[i] !== c.root) grid.insertBefore(c.root, grid.children[i] || null);
   });
 
+  // Abas Duplas | Trios
+  const nD = cat.duplas.length, nT = cat.trios.length;
+  if (catAdmin !== "dupla" && catAdmin !== "trio") catAdmin = nD > nT ? "dupla" : "trio";
+  if (!render.tipoNovoOk && atletas.length) { $("novo-tipo").value = catAdmin; render.tipoNovoOk = true; }
+  const seg = $("filtro-cat");
+  seg.innerHTML = "";
+  [["dupla", nD], ["trio", nT]].forEach(([valor, n]) => {
+    const b = el("button", valor === catAdmin ? "on" : "", NOME_CAT[valor][1]);
+    b.type = "button";
+    b.dataset.t = valor;
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", String(valor === catAdmin));
+    b.appendChild(el("span", "", n));
+    seg.appendChild(b);
+  });
+  seg.hidden = atletas.length === 0;
+
+  // Mostra só a categoria escolhida (e, se houver busca, só quem bate com ela)
+  const bate = (a) => !filtroAdmin || norm(a.nome).includes(filtroAdmin) || norm(subtitulo(a)).includes(filtroAdmin);
+  let visiveis = 0, naOutra = 0;
   ordenados.forEach((a) => {
     const c = cards.get(a.id);
-    const ok = !filtroAdmin || norm(a.nome).includes(filtroAdmin) || norm(subtitulo(a)).includes(filtroAdmin);
+    const mesmaCat = tipoDe(a) === catAdmin;
+    const ok = mesmaCat && bate(a);
     c.root.hidden = !ok;
+    c.root.classList.toggle("cat-dupla", tipoDe(a) === "dupla");
+    if (ok) visiveis++;
+    else if (!mesmaCat && filtroAdmin && bate(a)) naOutra++;
   });
+
+  const outra = catAdmin === "dupla" ? "trio" : "dupla";
+  const aviso = $("aviso-cat");
+  if (ordenados.length && !visiveis) {
+    aviso.textContent = naOutra
+      ? `Nenhuma equipe encontrada em ${NOME_CAT[catAdmin][1]}. Tem ${naOutra} em ${NOME_CAT[outra][1]}: toque na aba ${NOME_CAT[outra][1]}.`
+      : filtroAdmin ? "Nenhuma equipe encontrada." : `Nenhuma ${NOME_CAT[catAdmin][0].toLowerCase()} ainda.`;
+    aviso.hidden = false;
+  } else {
+    aviso.hidden = true;
+  }
 
   $("vazio").hidden = ordenados.length > 0;
   $("st-duplas").textContent = cat.duplas.length;
@@ -354,6 +392,15 @@ function render() {
   $("st-publicadas").textContent = `${provas.filter((p) => p.publicada).length}/${provas.length}`;
   renderInsc();
 }
+
+$("filtro-cat").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-t]");
+  if (!b || b.dataset.t === catAdmin) return;
+  catAdmin = b.dataset.t;
+  try { localStorage.setItem("catAdmin", catAdmin); } catch {}
+  $("novo-tipo").value = catAdmin; // "Adicionar equipe" já vem na categoria da aba
+  render();
+});
 
 $("busca-admin").addEventListener("input", (e) => {
   filtroAdmin = norm(e.target.value.trim());
@@ -445,6 +492,11 @@ function atualizarCard(c, a, site) {
     const ef = (a.pontosEf || {})[p.id];
     if (document.activeElement !== l.inRes) l.inRes.value = num(res) ? paraCampo(p.tipo, res) : "";
     l.inRes.classList.toggle("ok", num(res));
+    // Resultado antigo acima do time cap: destaca em laranja para corrigir
+    const cap = capDaProva(p);
+    const acima = p.tipo === "tempo" && num(res) && !ehCap(res) && num(cap) && res > cap;
+    l.inRes.classList.toggle("acima-cap", acima);
+    l.inRes.title = acima ? "Passou do time cap: corrija para CAP+reps" : "";
     l.auto.textContent = num(ef) ? `${fmt(ef)} pts` : "—";
     l.auto.classList.toggle("on", num(ef));
     const col = a.colocacao?.[p.id];
@@ -478,6 +530,16 @@ async function salvarCampo(id, campo, prova, input) {
           ? "Digite o tempo assim: 12:34 (minutos:segundos) ou 1:02:03.\n" +
             "Se a equipe estourou o time cap, digite CAP+ e as reps que faltaram (ex.: CAP+12)."
           : "Digite um número (pode usar vírgula, ex.: 87,5)."
+      );
+      reverter();
+      return;
+    }
+    // Tempo acima do time cap: a equipe não terminou, então tem que ser CAP+reps
+    const cap = capDaProva(prova);
+    if (campo === "resultados" && prova.tipo === "tempo" && !ehCap(v) && num(cap) && v > cap) {
+      alert(
+        `${fmtTempo(v)} passou do time cap da ${prova.label} (${fmtTempo(cap)}).\n` +
+        "Se a equipe não terminou, digite CAP+ e as reps que faltaram (ex.: CAP+12)."
       );
       reverter();
       return;
