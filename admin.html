@@ -32,6 +32,7 @@
 
     <!-- Painel -->
     <section id="tela-painel" hidden>
+      <div id="conexao" class="conexao" role="status" aria-live="polite" hidden></div>
       <div class="toolbar">
         <span id="usuario" class="muted small"></span>
         <div class="toolbar-btns">
@@ -78,8 +79,15 @@
         <div id="lista-provas"></div>
         <div class="toolbar-btns">
           <button class="btn btn-ghost" id="btn-add-prova" type="button">+ Adicionar prova</button>
-          <button class="btn btn-ghost" id="btn-carregar-provas" type="button">Carregar provas do config.js</button>
         </div>
+        <details class="avancado">
+          <summary>Opções avançadas</summary>
+          <p class="muted small">
+            Troca todas as provas do site pelas que estão escritas no arquivo <strong>config.js</strong>.
+            Use só antes do campeonato: provas que não estiverem no arquivo deixam de contar e as publicações são desfeitas.
+          </p>
+          <button class="btn btn-ghost btn-perigo" id="btn-carregar-provas" type="button">Carregar provas do config.js</button>
+        </details>
 
         <div class="desempate-box">
           <label for="sel-desempate">Prova de desempate</label>
@@ -102,15 +110,33 @@
       </form>
 
       <div class="seg seg-admin" id="filtro-cat" role="tablist" aria-label="Categoria"></div>
+      <div class="seg seg-modo" id="modo-admin" role="tablist" aria-label="Como lançar">
+        <button type="button" data-m="prova">Lançar por prova</button>
+        <button type="button" data-m="equipe">Ver por equipe</button>
+      </div>
       <input type="search" id="busca-admin" placeholder="Buscar equipe ou integrante" autocomplete="off" />
       <p id="aviso-cat" class="muted small" hidden></p>
+
+      <!-- Lançar por prova: todas as equipes da aba numa coluna só -->
+      <section id="painel-lancar" class="card lancar-card" hidden>
+        <div class="lancar-topo">
+          <select id="sel-prova-lancar" aria-label="Prova para lançar"></select>
+          <span class="lancar-prog" id="lancar-prog"></span>
+        </div>
+        <p class="muted small lancar-dica" id="lancar-dica"></p>
+        <div id="lancar-lista" class="lancar-lista"></div>
+        <label class="pv-check pv-pub lancar-pub" id="lancar-pub">
+          <input type="checkbox" id="cb-lancar-pub" />
+          <span id="lancar-pub-txt">Resultado publicado no ranking</span>
+        </label>
+      </section>
 
       <p id="msg-admin" class="muted small" aria-live="polite"></p>
       <p id="vazio" class="muted small" hidden>Nenhuma equipe ainda. Divulgue o link de inscrição ou adicione uma acima.</p>
       <div id="lista-admin" class="admin-grid"></div>
     </section>
 
-    <p class="rodape">Versão 19.2 · abas Duplas/Trios no admin, publicar prova, time cap (CAP+reps, bloqueia tempo acima do cap) e tempo só em mm:ss</p>
+    <p class="rodape">Versão 20 · lançar por prova, funciona sem internet, abas Duplas/Trios, publicar prova, time cap (CAP+reps, bloqueia tempo acima do cap) e tempo só em mm:ss</p>
   </main>
 
   <script type="module" src="admin.js"></script>

@@ -51,6 +51,14 @@ let filtroAdmin = "";
 // Categoria mostrada na lista do admin (duplas e trios separados para não misturar na hora de lançar)
 let catAdmin = (() => { try { return localStorage.getItem("catAdmin") || ""; } catch { return ""; } })();
 const NOME_CAT = { dupla: ["Dupla", "Duplas"], trio: ["Trio", "Trios"] };
+const lerLocal = (k, padrao) => { try { return localStorage.getItem(k) || padrao; } catch { return padrao; } };
+const gravarLocal = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+// Modo da lista: "prova" (lançar todas as equipes de uma prova) ou "equipe" (um card por equipe)
+let modoAdmin = lerLocal("modoAdmin", "prova");
+let provaLancar = lerLocal("provaLancar", "");
+const lancarRows = new Map(); // id da equipe -> linha da tela "Lançar por prova"
+let lancarChave = "";
+let pendentes = 0; // equipes com lançamento ainda não enviado ao servidor
 let chaveProvas = "";
 const cards = new Map(); // id -> { root, nome, tags, box, avatar, total, linhas }
 
@@ -100,9 +108,12 @@ onAuthStateChanged(auth, (user) => {
   unsubs.push(
     onSnapshot(
       collection(db, "atletas"),
+      { includeMetadataChanges: true },
       (snap) => {
         atletas = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        pendentes = snap.docs.filter((d) => d.metadata && d.metadata.hasPendingWrites).length;
         $("msg-admin").textContent = "";
+        atualizarConexao();
         render();
       },
       () => {
@@ -221,16 +232,7 @@ function renderProvas() {
     const cbPub = document.createElement("input");
     cbPub.type = "checkbox";
     cbPub.checked = p.publicada === true;
-    cbPub.addEventListener("change", () => {
-      const ligar = cbPub.checked;
-      const msg = ligar
-        ? `Publicar o resultado da ${p.label}? Ela passa a contar no ranking do site agora.`
-        : `Tirar a ${p.label} do ranking do site? Os resultados continuam guardados aqui.`;
-      if (!confirm(msg)) { cbPub.checked = !ligar; return; }
-      salvarProvas(provas.map((x) =>
-        x.id === p.id ? { ...x, publicada: ligar, publicadaEm: ligar ? Date.now() : 0 } : x
-      ));
-    });
+    cbPub.addEventListener("change", () => publicarProva(p, cbPub));
     publicar.append(cbPub, document.createTextNode("Resultado publicado no ranking"));
     extra.append(lim, mostrar, publicar);
 
@@ -298,7 +300,13 @@ $("sel-desempate").addEventListener("change", async () => {
 $("btn-carregar-provas").addEventListener("click", () => {
   const novas = provasPadrao();
   const nomes = novas.map((p) => p.label).join(", ");
-  if (!confirm(`Trocar as provas atuais por estas do config.js?\n\n${nomes}\n\nResultados lançados em provas que não estão nessa lista deixam de contar.`)) return;
+  const resp = prompt(
+    `ATENÇÃO: isso troca TODAS as provas do site por estas do config.js:\n${nomes}\n\n` +
+    "Resultados em provas que não estão nessa lista deixam de contar e as provas voltam a ficar não publicadas.\n\n" +
+    "Para confirmar, digite TROCAR:"
+  );
+  if (resp === null) return;
+  if (resp.trim().toUpperCase() !== "TROCAR") { alert("Nada foi alterado."); return; }
   const ids = new Set(novas.map((p) => p.id));
   salvarProvas(novas);
   if (!ids.has(desempate)) {
@@ -383,6 +391,20 @@ function render() {
     aviso.hidden = false;
   } else {
     aviso.hidden = true;
+  }
+
+  // Lançar por prova x ver por equipe
+  document.querySelectorAll("#modo-admin button").forEach((b) => {
+    const on = b.dataset.m === modoAdmin;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-selected", String(on));
+  });
+  $("modo-admin").hidden = atletas.length === 0;
+  $("lista-admin").hidden = modoAdmin === "prova";
+  $("painel-lancar").hidden = modoAdmin !== "prova" || !visiveis;
+  if (modoAdmin === "prova") {
+    const daCat = ordenados.filter((a) => tipoDe(a) === catAdmin);
+    renderLancar(daCat.filter(bate), daCat, porId);
   }
 
   $("vazio").hidden = ordenados.length > 0;
@@ -643,3 +665,185 @@ $("btn-csv").addEventListener("click", () => {
 });
 
 $("btn-imprimir").addEventListener("click", () => window.print());
+
+
+// =====================================================
+//  Publicar / despublicar uma prova (usado no editor de provas e no "Lançar por prova")
+// =====================================================
+function publicarProva(p, cb) {
+  const ligar = cb.checked;
+  const sem = atletas.filter((a) => !num((a.resultados || {})[p.id])).length;
+  let msg = ligar
+    ? `Publicar o resultado da ${p.label}? Ela passa a contar no ranking do site agora (duplas e trios).`
+    : `Tirar a ${p.label} do ranking do site? Os resultados continuam guardados aqui.`;
+  if (ligar && sem > 0) {
+    msg += `\n\nAtenção: ${sem} ${sem === 1 ? "equipe ainda está" : "equipes ainda estão"} sem resultado nessa prova ` +
+      `e ${sem === 1 ? "fica" : "ficam"} com 0 ponto nela.`;
+  }
+  if (!confirm(msg)) { cb.checked = !ligar; return; }
+  salvarProvas(provas.map((x) =>
+    x.id === p.id ? { ...x, publicada: ligar, publicadaEm: ligar ? Date.now() : 0 } : x
+  ));
+}
+
+// =====================================================
+//  Lançar por prova: escolhe a prova e lança todas as equipes da aba numa coluna
+// =====================================================
+$("modo-admin").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-m]");
+  if (!b || b.dataset.m === modoAdmin) return;
+  modoAdmin = b.dataset.m;
+  gravarLocal("modoAdmin", modoAdmin);
+  render();
+});
+
+$("sel-prova-lancar").addEventListener("change", (e) => {
+  provaLancar = e.target.value;
+  gravarLocal("provaLancar", provaLancar);
+  render();
+});
+
+$("cb-lancar-pub").addEventListener("change", (e) => {
+  const p = provas.find((x) => x.id === provaLancar);
+  if (p) publicarProva(p, e.target);
+});
+
+function dicaLancar(p) {
+  if (p.tipo === "tempo") {
+    const cap = capDaProva(p);
+    return "Digite o tempo em mm:ss (ex.: 12:34). " +
+      (num(cap) ? `Não terminou no cap de ${fmtTempo(cap)}? ` : "Não terminou no time cap? ") +
+      "Digite CAP+ e as reps que faltaram (ex.: CAP+12). Enter pula para a próxima equipe.";
+  }
+  return `Digite o número (${TIPOS[p.tipo].dica}; pode usar vírgula). Enter pula para a próxima equipe.`;
+}
+
+function renderLancar(equipes, daCat, porId) {
+  // Lista de provas no seletor
+  const sel = $("sel-prova-lancar");
+  if (!provas.some((p) => p.id === provaLancar)) provaLancar = provas.length ? provas[0].id : "";
+  const kOpts = provas.map((p) => `${p.id}:${p.label}:${p.tipo}:${p.publicada}`).join("|");
+  if (sel.dataset.k !== kOpts) {
+    sel.innerHTML = "";
+    provas.forEach((p) => {
+      const o = document.createElement("option");
+      o.value = p.id;
+      o.textContent = `${p.label} · ${TIPOS[p.tipo].nome}${p.publicada ? " · publicada" : ""}`;
+      sel.appendChild(o);
+    });
+    sel.dataset.k = kOpts;
+  }
+  if (document.activeElement !== sel) sel.value = provaLancar;
+
+  const p = provas.find((x) => x.id === provaLancar);
+  if (!p) return;
+
+  const feitas = daCat.filter((a) => num((a.resultados || {})[p.id])).length;
+  const prog = $("lancar-prog");
+  prog.textContent = `${feitas} de ${daCat.length} ${catAdmin === "dupla" ? "duplas lançadas" : "trios lançados"}`;
+  prog.classList.toggle("ok", daCat.length > 0 && feitas === daCat.length);
+  $("lancar-dica").textContent = dicaLancar(p);
+
+  const cb = $("cb-lancar-pub");
+  cb.checked = p.publicada;
+  $("lancar-pub").classList.toggle("on", p.publicada);
+  $("lancar-pub-txt").textContent = p.publicada
+    ? `${p.label} publicada no ranking do site`
+    : `Publicar ${p.label} no ranking do site (marque quando todas as baterias estiverem lançadas)`;
+
+  // Recria as linhas só quando muda a prova, a aba ou a lista de equipes (sem perder o que está sendo digitado)
+  const box = $("lancar-lista");
+  const chave = [p.id, p.tipo, p.limite, catAdmin, ...equipes.map((a) => a.id)].join("|");
+  if (chave !== lancarChave) {
+    const ativo = document.activeElement;
+    let foco = null;
+    for (const [id, r] of lancarRows) if (r.inp === ativo) foco = { id, valor: ativo.value };
+    lancarChave = chave;
+    box.innerHTML = "";
+    lancarRows.clear();
+    equipes.forEach((a) => {
+      const r = criarLinhaLancar(a.id, p);
+      lancarRows.set(a.id, r);
+      box.appendChild(r.root);
+    });
+    if (foco && lancarRows.has(foco.id)) {
+      const r = lancarRows.get(foco.id);
+      r.inp.value = foco.valor;
+      r.inp.focus();
+    }
+  }
+  equipes.forEach((a) => atualizarLinhaLancar(lancarRows.get(a.id), porId.get(a.id), p));
+}
+
+function criarLinhaLancar(id, p) {
+  const root = el("div", "ln");
+  const col = el("span", "ln-col");
+  const info = el("div", "ln-info");
+  const nome = el("span", "ln-nome");
+  const mem = el("span", "ln-mem");
+  info.append(nome, mem);
+
+  const inp = document.createElement("input");
+  inp.type = "text";
+  inp.inputMode = p.tipo === "tempo" ? "text" : "decimal";
+  inp.autocomplete = "off";
+  inp.enterKeyHint = "next";
+  inp.placeholder = p.tipo === "tempo" ? "mm:ss" : TIPOS[p.tipo].placeholder; // a dica acima explica o CAP
+  inp.addEventListener("input", () => inp.classList.toggle("ok", inp.value.trim() !== ""));
+  inp.addEventListener("change", () => salvarCampo(id, "resultados", p, inp));
+  inp.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const todos = [...$("lancar-lista").querySelectorAll("input")];
+    const prox = todos[todos.indexOf(inp) + 1];
+    if (prox) { prox.focus(); prox.select(); } else inp.blur();
+  });
+
+  const pts = el("span", "ln-pts");
+  root.append(col, info, inp, pts);
+  return { root, col, nome, mem, inp, pts };
+}
+
+function atualizarLinhaLancar(r, a, p) {
+  if (!r || !a) return;
+  r.nome.textContent = a.nome;
+  r.mem.textContent = subtitulo(a);
+  r.inp.setAttribute("aria-label", `Resultado da ${a.nome} na ${p.label}`);
+  const res = (a.resultados || {})[p.id];
+  if (document.activeElement !== r.inp) r.inp.value = num(res) ? paraCampo(p.tipo, res) : "";
+  r.inp.classList.toggle("ok", num(res));
+  const cap = capDaProva(p);
+  const acima = p.tipo === "tempo" && num(res) && !ehCap(res) && num(cap) && res > cap;
+  r.inp.classList.toggle("acima-cap", acima);
+  r.inp.title = acima ? "Passou do time cap: corrija para CAP+reps" : "";
+  const col = (a.colocacao || {})[p.id];
+  r.col.textContent = col ? `${col}º` : "–";
+  r.col.classList.toggle("top", col === 1);
+  const ef = (a.pontosEf || {})[p.id];
+  r.pts.textContent = num(ef) ? `${fmt(ef)} pts` : "";
+  r.root.classList.toggle("feito", num(res));
+}
+
+// =====================================================
+//  Sem internet: o Firestore guarda os lançamentos no aparelho e envia quando a conexão volta
+// =====================================================
+function atualizarConexao() {
+  const b = $("conexao");
+  const online = navigator.onLine;
+  const n = pendentes;
+  const qtd = n ? ` ${n} ${n === 1 ? "equipe com lançamento" : "equipes com lançamentos"} aguardando envio.` : "";
+  if (!online) {
+    b.className = "conexao off";
+    b.textContent = "Sem internet. Pode continuar lançando: fica tudo guardado neste aparelho e vai para o site quando a conexão voltar." +
+      qtd + " Não feche nem recarregue esta página até a internet voltar.";
+    b.hidden = false;
+  } else if (n) {
+    b.className = "conexao env";
+    b.textContent = "Enviando…" + qtd;
+    b.hidden = false;
+  } else {
+    b.hidden = true;
+  }
+}
+window.addEventListener("online", atualizarConexao);
+window.addEventListener("offline", atualizarConexao);
