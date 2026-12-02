@@ -55,7 +55,7 @@ const lerLocal = (k, padrao) => { try { return localStorage.getItem(k) || padrao
 const gravarLocal = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 // Modo da lista: "prova" (lançar todas as equipes de uma prova) ou "equipe" (um card por equipe)
 let modoAdmin = lerLocal("modoAdmin", "prova");
-let provaLancar = lerLocal("provaLancar", "");
+let provaLancar = lerLocal("provaLancar", ""); // id da prova ou das partes juntas ("p1a+p1b")
 const lancarRows = new Map(); // id da equipe -> linha da tela "Lançar por prova"
 let lancarChave = "";
 let pendentes = 0; // equipes com lançamento ainda não enviado ao servidor
@@ -232,7 +232,7 @@ function renderProvas() {
     const cbPub = document.createElement("input");
     cbPub.type = "checkbox";
     cbPub.checked = p.publicada === true;
-    cbPub.addEventListener("change", () => publicarProva(p, cbPub));
+    cbPub.addEventListener("change", () => publicarProva([p], cbPub));
     publicar.append(cbPub, document.createTextNode("Resultado publicado no ranking"));
     extra.append(lim, mostrar, publicar);
 
@@ -668,26 +668,33 @@ $("btn-imprimir").addEventListener("click", () => window.print());
 
 
 // =====================================================
-//  Publicar / despublicar uma prova (usado no editor de provas e no "Lançar por prova")
+//  Publicar / despublicar provas (uma ou as partes A e B juntas)
 // =====================================================
-function publicarProva(p, cb) {
+function publicarProva(lista, cb) {
+  lista = Array.isArray(lista) ? lista : [lista];
   const ligar = cb.checked;
-  const sem = atletas.filter((a) => !num((a.resultados || {})[p.id])).length;
+  const nomes = lista.map((p) => p.label).join(" e ");
   let msg = ligar
-    ? `Publicar o resultado da ${p.label}? Ela passa a contar no ranking do site agora (duplas e trios).`
-    : `Tirar a ${p.label} do ranking do site? Os resultados continuam guardados aqui.`;
-  if (ligar && sem > 0) {
-    msg += `\n\nAtenção: ${sem} ${sem === 1 ? "equipe ainda está" : "equipes ainda estão"} sem resultado nessa prova ` +
-      `e ${sem === 1 ? "fica" : "ficam"} com 0 ponto nela.`;
+    ? `Publicar o resultado da ${nomes}? Passa a contar no ranking do site agora (duplas e trios).`
+    : `Tirar a ${nomes} do ranking do site? Os resultados continuam guardados aqui.`;
+  if (ligar) {
+    const faltas = lista
+      .map((p) => [p, atletas.filter((a) => !num((a.resultados || {})[p.id])).length])
+      .filter(([, n]) => n > 0)
+      .map(([p, n]) => `${p.label}: ${n} ${n === 1 ? "equipe" : "equipes"} sem resultado`);
+    if (faltas.length) msg += `\n\nAtenção (quem está sem resultado fica com 0 ponto na prova):\n${faltas.join("\n")}`;
   }
   if (!confirm(msg)) { cb.checked = !ligar; return; }
+  const ids = new Set(lista.map((p) => p.id));
+  const agora = Date.now();
   salvarProvas(provas.map((x) =>
-    x.id === p.id ? { ...x, publicada: ligar, publicadaEm: ligar ? Date.now() : 0 } : x
+    ids.has(x.id) ? { ...x, publicada: ligar, publicadaEm: ligar ? agora : 0 } : x
   ));
 }
 
 // =====================================================
-//  Lançar por prova: escolhe a prova e lança todas as equipes da aba numa coluna
+//  Lançar por prova: escolhe a prova e lança todas as equipes da aba.
+//  Provas divididas em partes (1A e 1B, 2A e 2B) aparecem juntas, uma coluna por parte.
 // =====================================================
 $("modo-admin").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-m]");
@@ -704,124 +711,202 @@ $("sel-prova-lancar").addEventListener("change", (e) => {
 });
 
 $("cb-lancar-pub").addEventListener("change", (e) => {
-  const p = provas.find((x) => x.id === provaLancar);
-  if (p) publicarProva(p, e.target);
+  const g = grupoAtual();
+  if (g) publicarProva(g.partes, e.target);
 });
 
-function dicaLancar(p) {
-  if (p.tipo === "tempo") {
-    const cap = capDaProva(p);
-    return "Digite o tempo em mm:ss (ex.: 12:34). " +
-      (num(cap) ? `Não terminou no cap de ${fmtTempo(cap)}? ` : "Não terminou no time cap? ") +
-      "Digite CAP+ e as reps que faltaram (ex.: CAP+12). Enter pula para a próxima equipe.";
-  }
-  return `Digite o número (${TIPOS[p.tipo].dica}; pode usar vírgula). Enter pula para a próxima equipe.`;
+// "Prova 1A" -> { base: "Prova 1", parte: "A" }. Nomes sem letra no fim não têm partes.
+function partesDoNome(label) {
+  const m = String(label).trim().match(/^(.*\d)\s*([A-Za-z])$/);
+  return m ? { base: m[1].trim(), parte: m[2].toUpperCase() } : null;
+}
+
+// Junta provas seguidas com o mesmo nome base (1A + 1B = Prova 1)
+function gruposDeProvas() {
+  const grupos = [];
+  provas.forEach((p) => {
+    const n = partesDoNome(p.label);
+    const ult = grupos[grupos.length - 1];
+    if (n && ult && ult.base === n.base) ult.partes.push(p);
+    else grupos.push({ base: n ? n.base : p.label, partes: [p] });
+  });
+  grupos.forEach((g) => {
+    g.chave = g.partes.map((p) => p.id).join("+");
+    g.nome = g.partes.length > 1 ? g.base : g.partes[0].label;
+  });
+  return grupos;
+}
+
+function grupoAtual() {
+  const grupos = gruposDeProvas();
+  // aceita também o id de uma prova só (escolha salva na versão anterior)
+  return grupos.find((g) => g.chave === provaLancar) ||
+    grupos.find((g) => g.partes.some((p) => p.id === provaLancar)) ||
+    grupos[0] || null;
+}
+
+const curto = (p) => p.label.replace(/^prova\s*/i, "");
+
+function dicaLancar(partes) {
+  const linhas = partes.map((p) => {
+    if (p.tipo === "tempo") {
+      const cap = capDaProva(p);
+      return `${p.label}: tempo em mm:ss (ex.: 12:34). ` +
+        (num(cap) ? `Não terminou no cap de ${fmtTempo(cap)}? ` : "Não terminou no time cap? ") +
+        "Digite CAP+ e as reps que faltaram (ex.: CAP+12).";
+    }
+    const ex = p.tipo === "carga" ? "pode usar vírgula, ex.: 82,5" : `sem ponto de milhar, ex.: ${p.tipo === "metros" ? "3250" : "120"}`;
+    return `${p.label}: ${TIPOS[p.tipo].nome.toLowerCase()} (${TIPOS[p.tipo].dica}; ${ex}).`;
+  });
+  linhas.push(partes.length > 1
+    ? `Enter vai da ${curto(partes[0])} para a ${curto(partes[1])} e depois para a próxima equipe.`
+    : "Enter pula para a próxima equipe.");
+  return linhas.join("\n");
 }
 
 function renderLancar(equipes, daCat, porId) {
-  // Lista de provas no seletor
+  const grupos = gruposDeProvas();
+  const g = grupoAtual();
+  if (!g) return;
+  provaLancar = g.chave;
+
+  // Seletor: uma opção por prova (as partes A e B ficam juntas)
   const sel = $("sel-prova-lancar");
-  if (!provas.some((p) => p.id === provaLancar)) provaLancar = provas.length ? provas[0].id : "";
-  const kOpts = provas.map((p) => `${p.id}:${p.label}:${p.tipo}:${p.publicada}`).join("|");
+  const kOpts = grupos.map((x) => x.chave + x.partes.map((p) => p.label + p.tipo + p.publicada).join()).join("|");
   if (sel.dataset.k !== kOpts) {
     sel.innerHTML = "";
-    provas.forEach((p) => {
+    grupos.forEach((x) => {
       const o = document.createElement("option");
-      o.value = p.id;
-      o.textContent = `${p.label} · ${TIPOS[p.tipo].nome}${p.publicada ? " · publicada" : ""}`;
+      o.value = x.chave;
+      const pub = x.partes.filter((p) => p.publicada).length;
+      const detalhe = x.partes.length > 1
+        ? x.partes.map((p) => `${curto(p)} ${TIPOS[p.tipo].nome}`).join(" + ")
+        : TIPOS[x.partes[0].tipo].nome;
+      o.textContent = `${x.nome} · ${detalhe}` +
+        (pub === x.partes.length ? " · publicada" : pub ? " · publicada em parte" : "");
       sel.appendChild(o);
     });
     sel.dataset.k = kOpts;
   }
-  if (document.activeElement !== sel) sel.value = provaLancar;
+  if (document.activeElement !== sel) sel.value = g.chave;
 
-  const p = provas.find((x) => x.id === provaLancar);
-  if (!p) return;
-
-  const feitas = daCat.filter((a) => num((a.resultados || {})[p.id])).length;
+  const partes = g.partes;
+  const nome = catAdmin === "dupla" ? "duplas" : "trios";
   const prog = $("lancar-prog");
-  prog.textContent = `${feitas} de ${daCat.length} ${catAdmin === "dupla" ? "duplas lançadas" : "trios lançados"}`;
-  prog.classList.toggle("ok", daCat.length > 0 && feitas === daCat.length);
-  $("lancar-dica").textContent = dicaLancar(p);
+  const contas = partes.map((p) => [p, daCat.filter((a) => num((a.resultados || {})[p.id])).length]);
+  prog.textContent = partes.length > 1
+    ? contas.map(([p, n]) => `${curto(p)}: ${n}/${daCat.length}`).join(" · ") + ` ${nome}`
+    : `${contas[0][1]} de ${daCat.length} ${catAdmin === "dupla" ? "duplas lançadas" : "trios lançados"}`;
+  prog.classList.toggle("ok", daCat.length > 0 && contas.every(([, n]) => n === daCat.length));
+  $("lancar-dica").textContent = dicaLancar(partes);
 
+  // Publicar: as partes vão juntas
+  const todasPub = partes.every((p) => p.publicada);
+  const algumaPub = partes.some((p) => p.publicada);
   const cb = $("cb-lancar-pub");
-  cb.checked = p.publicada;
-  $("lancar-pub").classList.toggle("on", p.publicada);
-  $("lancar-pub-txt").textContent = p.publicada
-    ? `${p.label} publicada no ranking do site`
-    : `Publicar ${p.label} no ranking do site (marque quando todas as baterias estiverem lançadas)`;
+  cb.checked = todasPub;
+  cb.indeterminate = algumaPub && !todasPub;
+  $("lancar-pub").classList.toggle("on", todasPub);
+  const nomes = partes.map((p) => p.label).join(" e ");
+  $("lancar-pub-txt").textContent = todasPub
+    ? `${nomes} ${partes.length > 1 ? "publicadas" : "publicada"} no ranking do site`
+    : algumaPub
+      ? `Só parte publicada (${partes.filter((p) => p.publicada).map((p) => p.label).join(", ")}). Marque para publicar ${nomes}`
+      : `Publicar ${nomes} no ranking do site (marque quando todas as baterias estiverem lançadas)`;
 
   // Recria as linhas só quando muda a prova, a aba ou a lista de equipes (sem perder o que está sendo digitado)
   const box = $("lancar-lista");
-  const chave = [p.id, p.tipo, p.limite, catAdmin, ...equipes.map((a) => a.id)].join("|");
+  box.style.setProperty("--partes", partes.length);
+  box.classList.toggle("multi", partes.length > 1);
+  const chave = [...partes.map((p) => p.id + p.tipo + p.limite), catAdmin, ...equipes.map((a) => a.id)].join("|");
   if (chave !== lancarChave) {
     const ativo = document.activeElement;
     let foco = null;
-    for (const [id, r] of lancarRows) if (r.inp === ativo) foco = { id, valor: ativo.value };
+    for (const [id, r] of lancarRows) {
+      for (const [pid, c] of Object.entries(r.cels)) if (c.inp === ativo) foco = { id, pid, valor: ativo.value };
+    }
     lancarChave = chave;
     box.innerHTML = "";
     lancarRows.clear();
+    if (partes.length > 1) {
+      // Cabeçalho das colunas
+      const cab = el("div", "ln ln-cab");
+      cab.appendChild(el("span", "ln-info", "Equipe"));
+      partes.forEach((p) => cab.appendChild(el("span", "ln-cab-p", `${p.label} · ${TIPOS[p.tipo].nome}`)));
+      box.appendChild(cab);
+    }
     equipes.forEach((a) => {
-      const r = criarLinhaLancar(a.id, p);
+      const r = criarLinhaLancar(a.id, partes);
       lancarRows.set(a.id, r);
       box.appendChild(r.root);
     });
-    if (foco && lancarRows.has(foco.id)) {
-      const r = lancarRows.get(foco.id);
-      r.inp.value = foco.valor;
-      r.inp.focus();
+    if (foco && lancarRows.has(foco.id) && lancarRows.get(foco.id).cels[foco.pid]) {
+      const inp = lancarRows.get(foco.id).cels[foco.pid].inp;
+      inp.value = foco.valor;
+      inp.focus();
     }
   }
-  equipes.forEach((a) => atualizarLinhaLancar(lancarRows.get(a.id), porId.get(a.id), p));
+  equipes.forEach((a) => atualizarLinhaLancar(lancarRows.get(a.id), porId.get(a.id), partes));
 }
 
-function criarLinhaLancar(id, p) {
+function criarLinhaLancar(id, partes) {
   const root = el("div", "ln");
-  const col = el("span", "ln-col");
   const info = el("div", "ln-info");
   const nome = el("span", "ln-nome");
   const mem = el("span", "ln-mem");
   info.append(nome, mem);
+  root.appendChild(info);
 
-  const inp = document.createElement("input");
-  inp.type = "text";
-  inp.inputMode = p.tipo === "tempo" ? "text" : "decimal";
-  inp.autocomplete = "off";
-  inp.enterKeyHint = "next";
-  inp.placeholder = p.tipo === "tempo" ? "mm:ss" : TIPOS[p.tipo].placeholder; // a dica acima explica o CAP
-  inp.addEventListener("input", () => inp.classList.toggle("ok", inp.value.trim() !== ""));
-  inp.addEventListener("change", () => salvarCampo(id, "resultados", p, inp));
-  inp.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter") return;
-    e.preventDefault();
-    const todos = [...$("lancar-lista").querySelectorAll("input")];
-    const prox = todos[todos.indexOf(inp) + 1];
-    if (prox) { prox.focus(); prox.select(); } else inp.blur();
+  const cels = {};
+  partes.forEach((p) => {
+    const cel = el("div", "ln-cel");
+    if (partes.length > 1) cel.appendChild(el("span", "ln-parte", curto(p)));
+    const inp = document.createElement("input");
+    inp.type = "text";
+    inp.inputMode = p.tipo === "tempo" ? "text" : "decimal";
+    inp.autocomplete = "off";
+    inp.enterKeyHint = "next";
+    inp.placeholder = p.tipo === "tempo" ? "mm:ss" : TIPOS[p.tipo].placeholder; // a dica acima explica o CAP
+    inp.addEventListener("input", () => inp.classList.toggle("ok", inp.value.trim() !== ""));
+    inp.addEventListener("change", () => salvarCampo(id, "resultados", p, inp));
+    inp.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      const todos = [...$("lancar-lista").querySelectorAll("input")];
+      const prox = todos[todos.indexOf(inp) + 1];
+      if (prox) { prox.focus(); prox.select(); } else inp.blur();
+    });
+    const meta = el("span", "ln-meta");
+    cel.append(inp, meta);
+    root.appendChild(cel);
+    cels[p.id] = { inp, meta };
   });
-
-  const pts = el("span", "ln-pts");
-  root.append(col, info, inp, pts);
-  return { root, col, nome, mem, inp, pts };
+  return { root, nome, mem, cels };
 }
 
-function atualizarLinhaLancar(r, a, p) {
+function atualizarLinhaLancar(r, a, partes) {
   if (!r || !a) return;
   r.nome.textContent = a.nome;
   r.mem.textContent = subtitulo(a);
-  r.inp.setAttribute("aria-label", `Resultado da ${a.nome} na ${p.label}`);
-  const res = (a.resultados || {})[p.id];
-  if (document.activeElement !== r.inp) r.inp.value = num(res) ? paraCampo(p.tipo, res) : "";
-  r.inp.classList.toggle("ok", num(res));
-  const cap = capDaProva(p);
-  const acima = p.tipo === "tempo" && num(res) && !ehCap(res) && num(cap) && res > cap;
-  r.inp.classList.toggle("acima-cap", acima);
-  r.inp.title = acima ? "Passou do time cap: corrija para CAP+reps" : "";
-  const col = (a.colocacao || {})[p.id];
-  r.col.textContent = col ? `${col}º` : "–";
-  r.col.classList.toggle("top", col === 1);
-  const ef = (a.pontosEf || {})[p.id];
-  r.pts.textContent = num(ef) ? `${fmt(ef)} pts` : "";
-  r.root.classList.toggle("feito", num(res));
+  let feitas = 0;
+  partes.forEach((p) => {
+    const c = r.cels[p.id];
+    if (!c) return;
+    c.inp.setAttribute("aria-label", `Resultado da ${a.nome} na ${p.label}`);
+    const res = (a.resultados || {})[p.id];
+    if (num(res)) feitas++;
+    if (document.activeElement !== c.inp) c.inp.value = num(res) ? paraCampo(p.tipo, res) : "";
+    c.inp.classList.toggle("ok", num(res));
+    const cap = capDaProva(p);
+    const acima = p.tipo === "tempo" && num(res) && !ehCap(res) && num(cap) && res > cap;
+    c.inp.classList.toggle("acima-cap", acima);
+    c.inp.title = acima ? "Passou do time cap: corrija para CAP+reps" : "";
+    const col = (a.colocacao || {})[p.id];
+    const ef = (a.pontosEf || {})[p.id];
+    c.meta.textContent = col ? `${col}º · ${fmt(ef)} pts` : "";
+    c.meta.classList.toggle("top", col === 1);
+  });
+  r.root.classList.toggle("feito", feitas === partes.length);
 }
 
 // =====================================================
