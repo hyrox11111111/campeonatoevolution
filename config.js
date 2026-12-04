@@ -40,6 +40,10 @@ export const EVENTO = {
     {
       id: "p2b", label: "Prova 2B", tipo: "tempo", limite: "15 min (time cap)", visivel: true,
       descricao: "For time:\n10 cal bike\n40 wall balls\n60 m sled push (50 kg)\n40 m burpee broad jump\n20 shuffle run (sincronizado)\n40 m burpee broad jump\n60 m sled pull (40 kg)\n40 wall balls\n10 cal bike"
+    },
+    {
+      id: "p3", label: "Prova 3", tipo: "tempo", limite: "15 min (time cap)", visivel: true,
+      descricao: "For time – Trios\n2 rounds – todos sincronizados:\n15 Snatch\n15 Box Jump Over\n15 Release Push Up\n15 Front Squat\nFinalização – 1 round por atleta:\n10 Snatch\n10 Box Jump Over\n10 Front Squat"
     }
   ]
 };
