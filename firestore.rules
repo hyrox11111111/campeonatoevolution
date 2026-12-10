@@ -1,0 +1,27 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function signed() { return request.auth != null; }
+    function staff() { return signed() && me().role in ['admin', 'coach']; }
+    function admin() { return signed() && me().role == 'admin'; }
+
+    match /users/{u} {
+      allow read: if signed() && (request.auth.uid == u || staff());
+      allow create: if signed() && request.auth.uid == u && request.resource.data.role == 'aluno';
+      allow update: if admin() || (staff() && request.resource.data.role == resource.data.role);
+      allow delete: if admin();
+    }
+    match /settings/{d} { allow read: if signed(); allow write: if admin(); }
+    match /classes/{d}  { allow read: if signed(); allow write: if admin(); }
+    match /reservations/{r} {
+      allow read: if signed();
+      allow create: if signed() && request.resource.data.uid == request.auth.uid;
+      allow update: if staff()
+        || resource.data.uid == request.auth.uid
+        || (resource.data.status == 'espera' && request.resource.data.status == 'agendado'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']));
+      allow delete: if staff() || resource.data.uid == request.auth.uid;
+    }
+  }
+}
